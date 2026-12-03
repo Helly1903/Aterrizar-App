@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Reserva
 import com.example.aterrizar_app.ui.components.CategoriaChip
+import com.example.aterrizar_app.ui.components.ClimaDestinoCard
 import com.example.aterrizar_app.ui.components.FilaResumen
 import com.example.aterrizar_app.ui.components.TituloSeccion
 import com.example.aterrizar_app.ui.components.coloresCampo
@@ -66,6 +67,7 @@ import com.example.aterrizar_app.ui.theme.NaranjaAtardecer
 import com.example.aterrizar_app.ui.theme.RojoCancelar
 import com.example.aterrizar_app.ui.theme.Turquesa
 import com.example.aterrizar_app.ui.theme.VerdeMontana
+import com.example.aterrizar_app.ui.viewmodel.ClimaUiState
 import com.example.aterrizar_app.util.formatoPrecio
 import com.example.aterrizar_app.util.textoViajeros
 
@@ -85,7 +87,10 @@ fun DetalleViajeScreen(
     onEditarReserva: () -> Unit,
     onAgregarItem: (String) -> Unit,
     onAlternarItem: (ChecklistItem) -> Unit,
-    onEliminarItem: (ChecklistItem) -> Unit
+    onEliminarItem: (ChecklistItem) -> Unit,
+    localidadClima: String = reserva.destino.nombre,
+    clima: ClimaUiState = ClimaUiState(),
+    onReintentarClima: () -> Unit = {}
 ) {
     var nuevoItem by remember { mutableStateOf("") }
 
@@ -201,6 +206,13 @@ fun DetalleViajeScreen(
                     }
                 }
             }
+
+            TituloSeccion("Clima del destino")
+            ClimaDestinoCard(
+                localidad = localidadClima,
+                state = clima,
+                onReintentar = onReintentarClima
+            )
 
             TituloSeccion("Checklist de viaje")
             Card(

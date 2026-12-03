@@ -26,6 +26,7 @@ fun AterrizarApp(
     val favoritos by viewModel.favoritos.collectAsState()
     val reservas by viewModel.reservas.collectAsState()
     val reservasRemotas by viewModel.reservasRemotas.collectAsState()
+    val clima by viewModel.clima.collectAsState()
 
     val ocultarBarra = rutaActual == Rutas.RESERVAR ||
             rutaActual == Rutas.EDITAR_RESERVA ||
@@ -98,6 +99,8 @@ fun AterrizarApp(
             },
             reservasRemotas = reservasRemotas,
             onReintentarReservasRemotas = { viewModel.cargarReservasRemotas() },
+            clima = clima,
+            onCargarClima = { id -> viewModel.cargarClima(id) },
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
         )
     }

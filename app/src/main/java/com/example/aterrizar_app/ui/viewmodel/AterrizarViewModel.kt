@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.aterrizar_app.data.repository.AterrizarRepository
 import com.example.aterrizar_app.data.remote.repository.ReservasRemotasRepository
+import com.example.aterrizar_app.data.remote.weather.ClimaRepository
 import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Destino
 import com.example.aterrizar_app.model.Plan
@@ -22,8 +23,12 @@ import retrofit2.HttpException
 
 class AterrizarViewModel(
     private val repository: AterrizarRepository,
-    private val reservasRemotasRepository: ReservasRemotasRepository
+    private val reservasRemotasRepository: ReservasRemotasRepository,
+    private val climaRepository: ClimaRepository
 ) : ViewModel() {
+
+    private val _clima = MutableStateFlow(ClimaUiState())
+    val clima = _clima.asStateFlow()
 
     private val _reservasRemotas = MutableStateFlow(ReservasRemotasUiState())
     val reservasRemotas = _reservasRemotas.asStateFlow()
@@ -76,6 +81,30 @@ class AterrizarViewModel(
             } catch (error: Exception) {
                 _reservasRemotas.update {
                     it.copy(cargando = false, error = mensajeError(error))
+                }
+            }
+        }
+    }
+
+    fun cargarClima(destinoId: Int) {
+        if (_clima.value.destinoId == destinoId && _clima.value.cargando) return
+        _clima.value = ClimaUiState(destinoId = destinoId, cargando = true)
+        viewModelScope.launch {
+            try {
+                val datos = climaRepository.obtenerClima(destinoId)
+                if (_clima.value.destinoId == destinoId) {
+                    _clima.value = ClimaUiState(destinoId = destinoId, clima = datos)
+                }
+            } catch (error: Exception) {
+                if (_clima.value.destinoId == destinoId) {
+                    _clima.value = ClimaUiState(
+                        destinoId = destinoId,
+                        error = when (error) {
+                            is IOException -> "No se pudo conectar para consultar el clima. Revisa tu conexión."
+                            is HttpException -> "El servicio del clima respondió con error (${error.code()})."
+                            else -> "No se pudo consultar el clima en este momento."
+                        }
+                    )
                 }
             }
         }
@@ -281,12 +310,13 @@ class AterrizarViewModel(
 
 class AterrizarViewModelFactory(
     private val repository: AterrizarRepository,
-    private val reservasRemotasRepository: ReservasRemotasRepository
+    private val reservasRemotasRepository: ReservasRemotasRepository,
+    private val climaRepository: ClimaRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         require(modelClass.isAssignableFrom(AterrizarViewModel::class.java))
-        return AterrizarViewModel(repository, reservasRemotasRepository) as T
+        return AterrizarViewModel(repository, reservasRemotasRepository, climaRepository) as T
     }
 }

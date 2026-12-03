@@ -1,6 +1,7 @@
 package com.example.aterrizar_app.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -11,6 +12,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.aterrizar_app.data.destinos
+import com.example.aterrizar_app.data.remote.weather.coordenadasPorDestino
 import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Destino
 import com.example.aterrizar_app.model.Plan
@@ -22,6 +24,7 @@ import com.example.aterrizar_app.ui.screens.InicioScreen
 import com.example.aterrizar_app.ui.screens.MisViajesScreen
 import com.example.aterrizar_app.ui.screens.ReservarScreen
 import com.example.aterrizar_app.ui.viewmodel.ReservasRemotasUiState
+import com.example.aterrizar_app.ui.viewmodel.ClimaUiState
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -39,6 +42,8 @@ fun AterrizarNavHost(
     onEliminarChecklistItem: (ChecklistItem) -> Unit,
     reservasRemotas: ReservasRemotasUiState,
     onReintentarReservasRemotas: () -> Unit,
+    clima: ClimaUiState,
+    onCargarClima: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -134,6 +139,7 @@ fun AterrizarNavHost(
             val reservaId = entrada.arguments?.getInt("reservaId") ?: return@composable
             val reserva = reservas.find { it.id == reservaId }
             if (reserva != null) {
+                LaunchedEffect(reserva.destino.id) { onCargarClima(reserva.destino.id) }
                 val checklist by remember(reservaId) {
                     observarChecklist(reservaId)
                 }.collectAsState(initial = emptyList())
@@ -149,7 +155,11 @@ fun AterrizarNavHost(
                         onAgregarChecklistItem(reserva.id, titulo)
                     },
                     onAlternarItem = onAlternarChecklistItem,
-                    onEliminarItem = onEliminarChecklistItem
+                    onEliminarItem = onEliminarChecklistItem,
+                    localidadClima = coordenadasPorDestino[reserva.destino.id]
+                        ?.localidadReferencia ?: reserva.destino.nombre,
+                    clima = clima,
+                    onReintentarClima = { onCargarClima(reserva.destino.id) }
                 )
             }
         }

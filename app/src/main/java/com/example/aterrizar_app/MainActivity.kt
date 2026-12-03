@@ -12,6 +12,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.aterrizar_app.data.local.AterrizarDatabase
 import com.example.aterrizar_app.data.remote.RetrofitClient
 import com.example.aterrizar_app.data.remote.repository.ReservasRemotasRepository
+import com.example.aterrizar_app.data.remote.weather.ClimaRepository
 import com.example.aterrizar_app.data.repository.AterrizarRepository
 import com.example.aterrizar_app.ui.AterrizarApp
 import com.example.aterrizar_app.ui.theme.AterrizarAppTheme
@@ -26,7 +27,8 @@ class MainActivity : ComponentActivity() {
         val dao = AterrizarDatabase.getDatabase(applicationContext).aterrizarDao()
         val repository = AterrizarRepository(dao)
         val reservasRemotasRepository = ReservasRemotasRepository(RetrofitClient.reservasApi)
-        val factory = AterrizarViewModelFactory(repository, reservasRemotasRepository)
+        val climaRepository = ClimaRepository(RetrofitClient.climaApi)
+        val factory = AterrizarViewModelFactory(repository, reservasRemotasRepository, climaRepository)
 
         setContent {
             val viewModel: AterrizarViewModel = viewModel(factory = factory)
