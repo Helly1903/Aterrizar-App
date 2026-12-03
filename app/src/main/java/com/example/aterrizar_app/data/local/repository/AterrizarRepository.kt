@@ -9,6 +9,7 @@ import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Destino
 import com.example.aterrizar_app.model.Plan
 import com.example.aterrizar_app.model.Reserva
+import com.example.aterrizar_app.model.ReservaRemota
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -42,7 +43,8 @@ class AterrizarRepository(
         plan: Plan,
         total: Int,
         fechaViaje: String = "",
-        notas: String = ""
+        notas: String = "",
+        remoteId: String? = null
     ) {
         val entity = ReservaEntity(
             destinoId = destino.id,
@@ -53,7 +55,8 @@ class AterrizarRepository(
             plan = plan.name,
             total = total,
             fechaViaje = fechaViaje,
-            notas = notas
+            notas = notas,
+            remoteId = remoteId
         )
         dao.insertReserva(entity)
     }
@@ -68,7 +71,8 @@ class AterrizarRepository(
         plan: Plan,
         total: Int,
         fechaViaje: String,
-        notas: String
+        notas: String,
+        remoteId: String? = null
     ) {
         val entity = ReservaEntity(
             id = reservaId,
@@ -80,7 +84,8 @@ class AterrizarRepository(
             plan = plan.name,
             total = total,
             fechaViaje = fechaViaje,
-            notas = notas
+            notas = notas,
+            remoteId = remoteId
         )
         dao.updateReserva(entity)
     }
@@ -88,6 +93,29 @@ class AterrizarRepository(
     suspend fun cancelarReserva(reservaId: Int) {
         val existente = dao.findReservaById(reservaId) ?: return
         dao.deleteReserva(existente)
+    }
+
+    suspend fun vincularReservaRemota(reservaId: Int, remoteId: String) {
+        val existente = dao.findReservaById(reservaId) ?: return
+        dao.updateReserva(existente.copy(remoteId = remoteId))
+    }
+
+    suspend fun guardarReservaRemota(reserva: ReservaRemota) {
+        val existente = dao.findReservaByRemoteId(reserva.id)
+        val entidad = ReservaEntity(
+                id = existente?.id ?: 0,
+                destinoId = reserva.destinoId,
+                nombre = reserva.nombre,
+                correo = reserva.correo,
+                adultos = reserva.adultos,
+                ninos = reserva.ninos,
+                plan = reserva.plan,
+                total = reserva.total,
+                fechaViaje = reserva.fechaViaje,
+                notas = reserva.notas,
+                remoteId = reserva.id
+            )
+        if (existente == null) dao.insertReserva(entidad) else dao.updateReserva(entidad)
     }
 
     fun observarChecklist(reservaId: Int): Flow<List<ChecklistItem>> =
@@ -141,7 +169,8 @@ private fun ReservaEntity.toModel(): Reserva? {
         plan = planEncontrado,
         total = total,
         fechaViaje = fechaViaje,
-        notas = notas
+        notas = notas,
+        remoteId = remoteId
     )
 }
 

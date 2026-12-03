@@ -34,11 +34,14 @@ import java.util.Locale
 @Composable
 fun EstadisticasViajesCard(
     reservas: List<Reserva>,
+    reservasRemotas: Int = 0,
+    viajerosRemotos: Int = 0,
+    totalRemoto: Int = 0,
     modifier: Modifier = Modifier
 ) {
-    val totalReservas = reservas.size
-    val totalViajeros = reservas.sumOf { it.adultos + it.ninos }
-    val totalInvertido = reservas.sumOf { it.total }
+    val totalReservas = reservas.size + reservasRemotas
+    val totalViajeros = reservas.sumOf { it.adultos + it.ninos } + viajerosRemotos
+    val totalInvertido = reservas.sumOf { it.total } + totalRemoto
     val proximaSalida = remember(reservas) { obtenerProximaSalida(reservas) }
 
     Card(

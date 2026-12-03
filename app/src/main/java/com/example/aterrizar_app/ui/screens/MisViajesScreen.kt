@@ -48,6 +48,7 @@ import com.example.aterrizar_app.ui.theme.AterrizarAppTheme
 import com.example.aterrizar_app.ui.theme.AzulOceano
 import com.example.aterrizar_app.ui.theme.RojoCancelar
 import com.example.aterrizar_app.ui.theme.Turquesa
+import com.example.aterrizar_app.ui.viewmodel.ReservasRemotasUiState
 import com.example.aterrizar_app.util.sinTildes
 
 @Composable
@@ -55,21 +56,17 @@ fun MisViajesScreen(
     reservas: List<Reserva>,
     onVerDetalle: (Int) -> Unit = {},
     onEditar: (Int) -> Unit = {},
-    onCancelar: (Int) -> Unit
+    onCancelar: (Int) -> Unit,
+    reservasRemotas: ReservasRemotasUiState = ReservasRemotasUiState(),
+    onReintentarReservasRemotas: () -> Unit = {}
 ) {
     var reservaPorCancelar by remember { mutableStateOf<Reserva?>(null) }
     var textoBusqueda by remember { mutableStateOf("") }
     var planSeleccionado by remember { mutableStateOf<Plan?>(null) }
 
-    if (reservas.isEmpty()) {
-        EstadoVacio(
-            emoji = "✈️",
-            titulo = "Aún no tienes viajes",
-            mensaje = "Reserva un destino y aparecerá aquí."
-        )
-    } else {
-        val consulta = textoBusqueda.trim().sinTildes()
-        val reservasFiltradas = reservas.filter { reserva ->
+    val consulta = textoBusqueda.trim().sinTildes()
+    val cantidadTotalReservas = reservas.size
+    val reservasFiltradas = reservas.filter { reserva ->
             val coincideTexto = consulta.isEmpty() ||
                     reserva.destino.nombre.sinTildes().contains(consulta, ignoreCase = true) ||
                     reserva.destino.pais.sinTildes().contains(consulta, ignoreCase = true) ||
@@ -77,28 +74,56 @@ fun MisViajesScreen(
                     reserva.fechaViaje.contains(consulta, ignoreCase = true)
 
             val coincidePlan = planSeleccionado == null || reserva.plan == planSeleccionado
-            coincideTexto && coincidePlan
-        }
+        coincideTexto && coincidePlan
+    }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text(
+                text = "Mis viajes ($cantidadTotalReservas)",
+                color = AzulOceano,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 24.dp)
+            )
+        }
+        if (reservasRemotas.cargando) {
             item {
-                Text(
-                    text = "Mis viajes (${reservas.size})",
-                    color = AzulOceano,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 24.dp)
+                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+        }
+        reservasRemotas.error?.let { error ->
+            item {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onReintentarReservasRemotas) { Text("Reintentar sincronización") }
+                }
+            }
+        }
+        if (cantidadTotalReservas == 0) {
+            item {
+                EstadoVacio(
+                    emoji = "✈️",
+                    titulo = "Aún no tienes viajes",
+                    mensaje = "Reserva un destino y aparecerá aquí."
                 )
             }
+        } else {
             item {
-                EstadisticasViajesCard(reservas = reservas)
+                EstadisticasViajesCard(
+                    reservas = reservas,
+                    reservasRemotas = 0,
+                    viajerosRemotos = 0,
+                    totalRemoto = 0
+                )
             }
+            if (reservas.isNotEmpty()) {
             item {
                 OutlinedTextField(
                     value = textoBusqueda,
@@ -187,7 +212,9 @@ fun MisViajesScreen(
                     )
                 }
             }
+            }
         }
+
     }
 
     reservaPorCancelar?.let { reserva ->

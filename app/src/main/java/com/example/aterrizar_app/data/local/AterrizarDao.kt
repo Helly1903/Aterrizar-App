@@ -31,6 +31,9 @@ interface AterrizarDao {
     @Query("SELECT * FROM reservas WHERE id = :id LIMIT 1")
     suspend fun findReservaById(id: Int): ReservaEntity?
 
+    @Query("SELECT * FROM reservas WHERE remoteId = :remoteId LIMIT 1")
+    suspend fun findReservaByRemoteId(remoteId: String): ReservaEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertReserva(reserva: ReservaEntity)
 

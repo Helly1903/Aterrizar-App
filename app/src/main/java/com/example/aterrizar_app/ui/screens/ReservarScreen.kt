@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -67,7 +68,7 @@ private val correoRegex = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
 fun ReservarScreen(
     destino: Destino,
     onVolver: () -> Unit,
-    onConfirmar: (String, String, Int, Int, Plan, Int, String, String) -> Unit
+    onConfirmar: (String, String, Int, Int, Plan, Int, String, String, (String?) -> Unit) -> Unit
 ) {
     var nombre by remember { mutableStateOf("") }
     var correo by remember { mutableStateOf("") }
@@ -76,6 +77,8 @@ fun ReservarScreen(
     var ninos by remember { mutableIntStateOf(0) }
     var plan by remember { mutableStateOf(Plan.BASICO) }
     var notas by remember { mutableStateOf("") }
+    var guardando by remember { mutableStateOf(false) }
+    var errorReserva by remember { mutableStateOf<String?>(null) }
 
     val nombreValido = nombre.trim().length >= 3
     val correoValido = correoRegex.matches(correo.trim())
@@ -269,6 +272,8 @@ fun ReservarScreen(
             Spacer(modifier = Modifier.height(24.dp))
             Button(
                 onClick = {
+                    guardando = true
+                    errorReserva = null
                     onConfirmar(
                         nombre.trim(),
                         correo.trim(),
@@ -278,9 +283,12 @@ fun ReservarScreen(
                         cotizacion.total,
                         fechaViaje,
                         notas.trim()
-                    )
+                    ) { error ->
+                        guardando = false
+                        errorReserva = error
+                    }
                 },
-                enabled = formularioValido,
+                enabled = formularioValido && !guardando,
                 shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = NaranjaAtardecer,
@@ -291,11 +299,13 @@ fun ReservarScreen(
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Text(
-                    text = "Confirmar reserva",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                if (guardando) {
+                    CircularProgressIndicator(color = Color.White, modifier = Modifier.size(22.dp))
+                } else Text("Confirmar reserva", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+            errorReserva?.let { error ->
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(error, color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
             }
             if (!formularioValido) {
                 Spacer(modifier = Modifier.height(8.dp))
@@ -317,7 +327,7 @@ fun ReservarScreenPreview() {
         ReservarScreen(
             destino = destinos.first(),
             onVolver = {},
-            onConfirmar = { _, _, _, _, _, _, _, _ -> }
+            onConfirmar = { _, _, _, _, _, _, _, _, resultado -> resultado(null) }
         )
     }
 }

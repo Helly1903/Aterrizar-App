@@ -25,6 +25,7 @@ fun AterrizarApp(
 
     val favoritos by viewModel.favoritos.collectAsState()
     val reservas by viewModel.reservas.collectAsState()
+    val reservasRemotas by viewModel.reservasRemotas.collectAsState()
 
     val ocultarBarra = rutaActual == Rutas.RESERVAR ||
             rutaActual == Rutas.EDITAR_RESERVA ||
@@ -58,7 +59,7 @@ fun AterrizarApp(
             observarChecklist = { reservaId -> viewModel.observarChecklist(reservaId) },
             onAlternarFavorito = { id -> viewModel.alternarFavorito(id) },
             onCancelarReserva = { id -> viewModel.cancelarReserva(id) },
-            onConfirmarReserva = { destino, nombre, correo, adultos, ninos, plan, total, fechaViaje, notas ->
+            onConfirmarReserva = { destino, nombre, correo, adultos, ninos, plan, total, fechaViaje, notas, onResult ->
                 viewModel.confirmarReserva(
                     destino = destino,
                     nombre = nombre,
@@ -68,7 +69,8 @@ fun AterrizarApp(
                     plan = plan,
                     total = total,
                     fechaViaje = fechaViaje,
-                    notas = notas
+                    notas = notas,
+                    onResult = onResult
                 )
             },
             onActualizarReserva = { reservaId, destinoId, nombre, correo, adultos, ninos, plan, total, fechaViaje, notas ->
@@ -94,6 +96,8 @@ fun AterrizarApp(
             onEliminarChecklistItem = { item ->
                 viewModel.eliminarChecklistItem(item)
             },
+            reservasRemotas = reservasRemotas,
+            onReintentarReservasRemotas = { viewModel.cargarReservasRemotas() },
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
         )
     }

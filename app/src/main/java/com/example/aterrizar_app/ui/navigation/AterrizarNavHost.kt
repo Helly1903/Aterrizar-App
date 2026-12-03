@@ -21,6 +21,7 @@ import com.example.aterrizar_app.ui.screens.FavoritosScreen
 import com.example.aterrizar_app.ui.screens.InicioScreen
 import com.example.aterrizar_app.ui.screens.MisViajesScreen
 import com.example.aterrizar_app.ui.screens.ReservarScreen
+import com.example.aterrizar_app.ui.viewmodel.ReservasRemotasUiState
 import kotlinx.coroutines.flow.Flow
 
 @Composable
@@ -31,11 +32,13 @@ fun AterrizarNavHost(
     observarChecklist: (Int) -> Flow<List<ChecklistItem>>,
     onAlternarFavorito: (Int) -> Unit,
     onCancelarReserva: (Int) -> Unit,
-    onConfirmarReserva: (Destino, String, String, Int, Int, Plan, Int, String, String) -> Unit,
+    onConfirmarReserva: (Destino, String, String, Int, Int, Plan, Int, String, String, (String?) -> Unit) -> Unit,
     onActualizarReserva: (Int, Int, String, String, Int, Int, Plan, Int, String, String) -> Unit,
     onAgregarChecklistItem: (Int, String) -> Unit,
     onAlternarChecklistItem: (ChecklistItem) -> Unit,
     onEliminarChecklistItem: (ChecklistItem) -> Unit,
+    reservasRemotas: ReservasRemotasUiState,
+    onReintentarReservasRemotas: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -62,7 +65,9 @@ fun AterrizarNavHost(
                 reservas = reservas,
                 onVerDetalle = { id -> navController.navigate(Rutas.detalleViajeConId(id)) },
                 onEditar = { id -> navController.navigate(Rutas.editarReservaConId(id)) },
-                onCancelar = onCancelarReserva
+                onCancelar = onCancelarReserva,
+                reservasRemotas = reservasRemotas,
+                onReintentarReservasRemotas = onReintentarReservasRemotas
             )
         }
         composable(
@@ -75,7 +80,7 @@ fun AterrizarNavHost(
                 ReservarScreen(
                     destino = destino,
                     onVolver = { navController.popBackStack() },
-                    onConfirmar = { nombre, correo, adultos, ninos, plan, total, fechaViaje, notas ->
+                    onConfirmar = { nombre, correo, adultos, ninos, plan, total, fechaViaje, notas, onResult ->
                         onConfirmarReserva(
                             destino,
                             nombre,
@@ -86,8 +91,10 @@ fun AterrizarNavHost(
                             total,
                             fechaViaje,
                             notas
-                        )
-                        navController.popBackStack()
+                        ) { error ->
+                            onResult(error)
+                            if (error == null) navController.popBackStack()
+                        }
                     }
                 )
             }

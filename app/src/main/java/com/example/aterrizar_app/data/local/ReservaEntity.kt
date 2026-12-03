@@ -1,6 +1,7 @@
 package com.example.aterrizar_app.data.local
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.PrimaryKey
 
 @Entity(tableName = "reservas")
@@ -15,5 +16,7 @@ data class ReservaEntity(
     val plan: String,
     val total: Int,
     val fechaViaje: String = "",
-    val notas: String = ""
+    val notas: String = "",
+    @ColumnInfo(defaultValue = "NULL")
+    val remoteId: String? = null
 )
