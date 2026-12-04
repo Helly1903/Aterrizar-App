@@ -73,6 +73,7 @@ fun AterrizarNavHost(
                 onVerDetalle = { id -> navController.navigate(Rutas.detalleViajeConId(id)) },
                 onEditar = { id -> navController.navigate(Rutas.editarReservaConId(id)) },
                 onCancelar = onCancelarReserva,
+                observarChecklist = observarChecklist,
                 reservasRemotas = reservasRemotas,
                 onReintentarReservasRemotas = onReintentarReservasRemotas
             )

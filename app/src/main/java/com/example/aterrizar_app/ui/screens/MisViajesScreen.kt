@@ -1,6 +1,7 @@
 package com.example.aterrizar_app.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -25,10 +26,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,8 +40,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aterrizar_app.data.destinos
+import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Plan
 import com.example.aterrizar_app.model.Reserva
+import com.example.aterrizar_app.sensors.rememberShakeGesture
 import com.example.aterrizar_app.ui.components.CategoriaChip
 import com.example.aterrizar_app.ui.components.EstadisticasViajesCard
 import com.example.aterrizar_app.ui.components.EstadoVacio
@@ -50,6 +55,10 @@ import com.example.aterrizar_app.ui.theme.RojoCancelar
 import com.example.aterrizar_app.ui.theme.Turquesa
 import com.example.aterrizar_app.ui.viewmodel.ReservasRemotasUiState
 import com.example.aterrizar_app.util.sinTildes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 
 @Composable
 fun MisViajesScreen(
@@ -57,12 +66,44 @@ fun MisViajesScreen(
     onVerDetalle: (Int) -> Unit = {},
     onEditar: (Int) -> Unit = {},
     onCancelar: (Int) -> Unit,
+    observarChecklist: (Int) -> Flow<List<ChecklistItem>> = { flowOf(emptyList()) },
     reservasRemotas: ReservasRemotasUiState = ReservasRemotasUiState(),
     onReintentarReservasRemotas: () -> Unit = {}
 ) {
     var reservaPorCancelar by remember { mutableStateOf<Reserva?>(null) }
     var textoBusqueda by remember { mutableStateOf("") }
     var planSeleccionado by remember { mutableStateOf<Plan?>(null) }
+    var mostrarProgresoChecklist by remember { mutableStateOf(false) }
+    var mostrarMensajeChecklist by remember { mutableStateOf(false) }
+    var secuenciaSacudidas by remember { mutableStateOf(0) }
+
+    val idsReservas = reservas.map { it.id }
+    val flujoChecklists = remember(idsReservas) {
+        if (idsReservas.isEmpty()) {
+            flowOf<Map<Int, List<ChecklistItem>>>(emptyMap())
+        } else {
+            combine(idsReservas.map(observarChecklist)) { checklists ->
+                idsReservas.mapIndexed { index, reservaId -> reservaId to checklists[index] }.toMap()
+            }
+        }
+    }
+    val checklistsPorReserva by flujoChecklists.collectAsState(initial = emptyMap())
+    val sensorDisponible = rememberShakeGesture(enabled = reservas.isNotEmpty()) {
+        mostrarProgresoChecklist = true
+        mostrarMensajeChecklist = true
+        secuenciaSacudidas++
+    }
+
+    LaunchedEffect(secuenciaSacudidas) {
+        if (secuenciaSacudidas == 0) return@LaunchedEffect
+        delay(DURACION_PROGRESO_MS)
+        mostrarProgresoChecklist = false
+    }
+    LaunchedEffect(secuenciaSacudidas) {
+        if (secuenciaSacudidas == 0) return@LaunchedEffect
+        delay(DURACION_MENSAJE_MS)
+        mostrarMensajeChecklist = false
+    }
 
     val consulta = textoBusqueda.trim().sinTildes()
     val cantidadTotalReservas = reservas.size
@@ -77,11 +118,12 @@ fun MisViajesScreen(
         coincideTexto && coincidePlan
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         item {
             Text(
                 text = "Mis viajes ($cantidadTotalReservas)",
@@ -92,6 +134,20 @@ fun MisViajesScreen(
                     .statusBarsPadding()
                     .padding(horizontal = 24.dp)
             )
+        }
+        if (cantidadTotalReservas > 0) {
+            item {
+                Text(
+                    text = if (sensorDisponible) {
+                        "Sacude el teléfono para consultar el progreso de tus checklists."
+                    } else {
+                        "Este teléfono no tiene acelerómetro; puedes abrir cada checklist desde su tarjeta."
+                    },
+                    color = Turquesa,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+            }
         }
         if (reservasRemotas.cargando) {
             item {
@@ -206,6 +262,9 @@ fun MisViajesScreen(
                 items(reservasFiltradas, key = { it.id }) { reserva ->
                     ReservaCard(
                         reserva = reserva,
+                        checklistItems = checklistsPorReserva[reserva.id].orEmpty(),
+                        mostrarProgresoChecklist = mostrarProgresoChecklist,
+                        mostrarMensajeChecklist = mostrarMensajeChecklist,
                         onVerDetalleClick = { onVerDetalle(reserva.id) },
                         onEditarClick = { onEditar(reserva.id) },
                         onCancelarClick = { reservaPorCancelar = reserva }
@@ -214,7 +273,7 @@ fun MisViajesScreen(
             }
             }
         }
-
+        }
     }
 
     reservaPorCancelar?.let { reserva ->
@@ -262,7 +321,11 @@ fun MisViajesScreenPreview() {
             ),
             onVerDetalle = {},
             onEditar = {},
-            onCancelar = {}
+            onCancelar = {},
+            observarChecklist = { flowOf(emptyList()) }
         )
     }
 }
+
+private const val DURACION_PROGRESO_MS = 10_000L
+private const val DURACION_MENSAJE_MS = 8_000L
