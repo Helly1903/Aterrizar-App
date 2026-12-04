@@ -77,7 +77,7 @@ Las cuentas de prueba para recorrer la aplicación son:
 
 | Usuario | Correo | Contraseña |
 |---|---|---|
-| Usuario 1 | `santi@gamil.com` | `123456` |
+| Usuario 1 | `santi@gmail.com` | `123456` |
 | Usuario 2 | `helly@gmail.com` | `123456` |
 
 Si es el primer ingreso en el dispositivo, registra ambas cuentas desde la pantalla de acceso. Si ya están registradas, inicia sesión con ellas. Las cuentas se almacenan en Room en ese dispositivo y la sesión activa se recuerda con preferencias locales. El registro valida el correo y rechaza una dirección que ya exista. Las contraseñas se guardan como hash con sal, no como texto legible.
@@ -262,7 +262,7 @@ El repositorio local está físicamente en `data/local/repository/AterrizarRepos
 
 ## Recorrido visual de la aplicación
 
-Los espacios siguientes quedan preparados para cargar capturas nuevas tomadas con la versión actual de la app. Guarda cada imagen PNG en `capturas/` usando el nombre indicado; después reemplaza el texto del espacio por la imagen correspondiente.
+Los espacios siguientes muestran capturas nuevas tomadas con la versión actual de la app. 
 
 | Orden | Pantalla o función | Espacio para la captura actualizada |
 |---:|---|---|
@@ -279,11 +279,7 @@ Los espacios siguientes quedan preparados para cargar capturas nuevas tomadas co
 | 11 | Checklist del viaje | `capturas/11-checklist.png` |
 | 12 | Foto del equipaje guardada en el viaje | `capturas/12-foto-equipaje.png` |
 
-Para convertir un espacio en imagen, reemplaza por ejemplo la ruta `capturas/01-acceso.png` con:
 
-```markdown
-![Pantalla de acceso](capturas/01-acceso.png)
-```
 
 ## Autor
 
