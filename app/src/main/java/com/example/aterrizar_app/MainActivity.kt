@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.aterrizar_app.camera.FotoEquipajeStorage
 import com.example.aterrizar_app.data.local.AterrizarDatabase
 import com.example.aterrizar_app.data.remote.RetrofitClient
 import com.example.aterrizar_app.data.remote.repository.ReservasRemotasRepository
@@ -31,11 +32,13 @@ class MainActivity : ComponentActivity() {
         val reservasRemotasRepository = ReservasRemotasRepository(RetrofitClient.reservasApi)
         val climaRepository = ClimaRepository(RetrofitClient.climaApi)
         val sessionRepository = SessionRepository(applicationContext, database.usuarioDao())
+        val fotoEquipajeStorage = FotoEquipajeStorage(applicationContext)
         val factory = AterrizarViewModelFactory(
             repository,
             reservasRemotasRepository,
             climaRepository,
-            sessionRepository
+            sessionRepository,
+            fotoEquipajeStorage
         )
 
         setContent {

@@ -14,7 +14,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ChecklistItemEntity::class,
         UsuarioEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AterrizarDatabase : RoomDatabase() {
@@ -33,7 +33,7 @@ abstract class AterrizarDatabase : RoomDatabase() {
                     AterrizarDatabase::class.java,
                     "aterrizar_database"
                 )
-                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }
@@ -74,6 +74,14 @@ abstract class AterrizarDatabase : RoomDatabase() {
                 database.execSQL(
                     "CREATE UNIQUE INDEX index_usuarios_correoNormalizado " +
                         "ON usuarios(correoNormalizado)"
+                )
+            }
+        }
+
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE reservas ADD COLUMN fotoEquipajePath TEXT DEFAULT NULL"
                 )
             }
         }

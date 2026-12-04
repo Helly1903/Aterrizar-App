@@ -12,5 +12,6 @@ data class Reserva(
     val total: Int,
     val fechaViaje: String = "",
     val notas: String = "",
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    val fotoEquipajePath: String? = null
 )

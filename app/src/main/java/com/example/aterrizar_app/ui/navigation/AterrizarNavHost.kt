@@ -26,6 +26,7 @@ import com.example.aterrizar_app.ui.screens.ReservarScreen
 import com.example.aterrizar_app.ui.viewmodel.ReservasRemotasUiState
 import com.example.aterrizar_app.ui.viewmodel.ClimaUiState
 import kotlinx.coroutines.flow.Flow
+import java.io.File
 
 @Composable
 fun AterrizarNavHost(
@@ -44,6 +45,7 @@ fun AterrizarNavHost(
     onReintentarReservasRemotas: () -> Unit,
     clima: ClimaUiState,
     onCargarClima: (Int) -> Unit,
+    onGuardarFotoEquipaje: (Int, File, (String?) -> Unit) -> Unit,
     onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -162,7 +164,10 @@ fun AterrizarNavHost(
                     localidadClima = coordenadasPorDestino[reserva.destino.id]
                         ?.localidadReferencia ?: reserva.destino.nombre,
                     clima = clima,
-                    onReintentarClima = { onCargarClima(reserva.destino.id) }
+                    onReintentarClima = { onCargarClima(reserva.destino.id) },
+                    onGuardarFotoEquipaje = { archivo, onResult ->
+                        onGuardarFotoEquipaje(reserva.id, archivo, onResult)
+                    }
                 )
             }
         }

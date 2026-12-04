@@ -1,5 +1,17 @@
 package com.example.aterrizar_app.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,6 +41,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -57,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Reserva
+import com.example.aterrizar_app.camera.CapturaFotoEquipajeDialog
 import com.example.aterrizar_app.ui.components.CategoriaChip
 import com.example.aterrizar_app.ui.components.ClimaDestinoCard
 import com.example.aterrizar_app.ui.components.FilaResumen
@@ -67,9 +81,13 @@ import com.example.aterrizar_app.ui.theme.NaranjaAtardecer
 import com.example.aterrizar_app.ui.theme.RojoCancelar
 import com.example.aterrizar_app.ui.theme.Turquesa
 import com.example.aterrizar_app.ui.theme.VerdeMontana
+import com.example.aterrizar_app.ui.theme.Arena
 import com.example.aterrizar_app.ui.viewmodel.ClimaUiState
 import com.example.aterrizar_app.util.formatoPrecio
 import com.example.aterrizar_app.util.textoViajeros
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private val sugerenciasChecklist = listOf(
     "Pasaporte / documento",
@@ -90,9 +108,31 @@ fun DetalleViajeScreen(
     onEliminarItem: (ChecklistItem) -> Unit,
     localidadClima: String = reserva.destino.nombre,
     clima: ClimaUiState = ClimaUiState(),
-    onReintentarClima: () -> Unit = {}
+    onReintentarClima: () -> Unit = {},
+    onGuardarFotoEquipaje: (File, (String?) -> Unit) -> Unit = { _, callback -> callback("No se pudo guardar la foto.") }
 ) {
     var nuevoItem by remember { mutableStateOf("") }
+    var mostrarCamara by remember { mutableStateOf(false) }
+    var mostrarAyudaPermiso by remember { mutableStateOf(false) }
+    var guardandoFoto by remember { mutableStateOf(false) }
+    var errorFoto by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val foto = produceState<android.graphics.Bitmap?>(
+        initialValue = null,
+        key1 = reserva.fotoEquipajePath
+    ) {
+        value = reserva.fotoEquipajePath?.let { ruta ->
+            withContext(Dispatchers.IO) { cargarFotoEquipaje(ruta) }
+        }
+    }.value
+    val permisoCamara = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { concedido ->
+        if (concedido) {
+            errorFoto = null
+            mostrarCamara = true
+        } else {
+            mostrarAyudaPermiso = true
+        }
+    }
 
     val completados = checklist.count { it.completado }
     val totalItems = checklist.size
@@ -213,6 +253,78 @@ fun DetalleViajeScreen(
                 state = clima,
                 onReintentar = onReintentarClima
             )
+
+            TituloSeccion("Foto de tu equipaje")
+            Card(
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White),
+                elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Guarda una referencia de tu maleta para este viaje. La foto queda solo en este dispositivo.",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (foto != null) {
+                        Image(
+                            bitmap = foto.asImageBitmap(),
+                            contentDescription = "Foto del equipaje de la reserva",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(190.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                        )
+                    } else {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Arena)
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text("📷", fontSize = 22.sp)
+                            Text("Todavía no has agregado una foto.", color = AzulOceano)
+                        }
+                    }
+                    errorFoto?.let { mensaje ->
+                        Text(mensaje, color = RojoCancelar, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(
+                        onClick = {
+                            errorFoto = null
+                            if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                                mostrarCamara = true
+                            } else {
+                                permisoCamara.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        enabled = !guardandoFoto,
+                        colors = ButtonDefaults.buttonColors(containerColor = Turquesa),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (guardandoFoto) {
+                            androidx.compose.material3.CircularProgressIndicator(
+                                color = Color.White,
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("Guardando foto…")
+                        } else {
+                            Text(if (foto == null) "Tomar foto" else "Cambiar foto")
+                        }
+                    }
+                }
+            }
 
             TituloSeccion("Checklist de viaje")
             Card(
@@ -366,4 +478,55 @@ fun DetalleViajeScreen(
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
+
+    if (mostrarCamara) {
+        CapturaFotoEquipajeDialog(
+            reservaId = reserva.id,
+            onCerrar = { mostrarCamara = false },
+            onFotoCapturada = { archivo ->
+                guardandoFoto = true
+                onGuardarFotoEquipaje(archivo) { error ->
+                    guardandoFoto = false
+                    errorFoto = error
+                }
+            }
+        )
+    }
+
+    if (mostrarAyudaPermiso) {
+        AlertDialog(
+            onDismissRequest = { mostrarAyudaPermiso = false },
+            title = { Text("Permiso de cámara") },
+            text = { Text("Aterrizar necesita permiso para tomar la foto de tu equipaje. Puedes habilitarlo en los ajustes de la aplicación.") },
+            confirmButton = {
+                Button(onClick = {
+                    mostrarAyudaPermiso = false
+                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                    }
+                    context.startActivity(intent)
+                }) { Text("Abrir ajustes") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { mostrarAyudaPermiso = false }) {
+                    Text("Ahora no")
+                }
+            }
+        )
+    }
+}
+
+private fun cargarFotoEquipaje(ruta: String): android.graphics.Bitmap? {
+    val opciones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(ruta, opciones)
+    if (opciones.outWidth <= 0 || opciones.outHeight <= 0) return null
+
+    var escala = 1
+    while (opciones.outWidth / escala > 1600 || opciones.outHeight / escala > 1600) {
+        escala *= 2
+    }
+    return BitmapFactory.decodeFile(
+        ruta,
+        BitmapFactory.Options().apply { inSampleSize = escala }
+    )
 }

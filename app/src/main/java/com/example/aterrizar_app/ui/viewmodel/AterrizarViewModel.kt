@@ -3,6 +3,7 @@ package com.example.aterrizar_app.ui.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.aterrizar_app.camera.FotoEquipajeStorage
 import com.example.aterrizar_app.data.repository.AterrizarRepository
 import com.example.aterrizar_app.data.remote.repository.ReservasRemotasRepository
 import com.example.aterrizar_app.data.remote.weather.ClimaRepository
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlinx.coroutines.flow.update
 import java.io.IOException
 import retrofit2.HttpException
@@ -27,7 +29,8 @@ class AterrizarViewModel(
     private val repository: AterrizarRepository,
     private val reservasRemotasRepository: ReservasRemotasRepository,
     private val climaRepository: ClimaRepository,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val fotoEquipajeStorage: FotoEquipajeStorage
 ) : ViewModel() {
 
     private val _authState = MutableStateFlow(AuthUiState())
@@ -344,12 +347,48 @@ class AterrizarViewModel(
             val existente = repository.reservasDeUsuario(usuarioId).firstOrNull { it.id == reservaId }
             try {
                 existente?.remoteId?.let { reservasRemotasRepository.eliminarReserva(it) }
-                repository.cancelarReserva(reservaId, usuarioId)
+                val fotoEliminada = repository.cancelarReserva(reservaId, usuarioId)
+                fotoEquipajeStorage.eliminarFoto(fotoEliminada)
                 if (sessionRepository.sesion.value?.id == usuarioId) cargarReservasRemotas()
             } catch (error: Exception) {
                 if (sessionRepository.sesion.value?.id == usuarioId) {
                     _reservasRemotas.update { it.copy(error = mensajeError(error)) }
                 }
+            }
+        }
+    }
+
+    fun guardarFotoEquipaje(
+        reservaId: Int,
+        archivoTemporal: File,
+        onResult: (String?) -> Unit
+    ) {
+        val usuarioId = sessionRepository.sesion.value?.id
+        if (usuarioId == null) {
+            viewModelScope.launch { fotoEquipajeStorage.eliminarTemporal(archivoTemporal) }
+            onResult("Inicia sesión para guardar la foto de tu equipaje.")
+            return
+        }
+
+        viewModelScope.launch {
+            var nuevaRuta: String? = null
+            try {
+                val rutaNueva = fotoEquipajeStorage.guardarFotoTemporal(archivoTemporal, reservaId)
+                nuevaRuta = rutaNueva
+                val rutaAnterior = repository.actualizarFotoEquipaje(
+                    reservaId = reservaId,
+                    usuarioId = usuarioId,
+                    fotoPath = rutaNueva
+                )
+                fotoEquipajeStorage.eliminarFoto(rutaAnterior)
+                onResult(null)
+            } catch (error: Exception) {
+                if (nuevaRuta != null) {
+                    fotoEquipajeStorage.eliminarFoto(nuevaRuta)
+                } else {
+                    fotoEquipajeStorage.eliminarTemporal(archivoTemporal)
+                }
+                onResult(error.message ?: "No se pudo guardar la foto. Inténtalo de nuevo.")
             }
         }
     }
@@ -381,7 +420,8 @@ class AterrizarViewModelFactory(
     private val repository: AterrizarRepository,
     private val reservasRemotasRepository: ReservasRemotasRepository,
     private val climaRepository: ClimaRepository,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val fotoEquipajeStorage: FotoEquipajeStorage
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
@@ -391,7 +431,8 @@ class AterrizarViewModelFactory(
             repository,
             reservasRemotasRepository,
             climaRepository,
-            sessionRepository
+            sessionRepository,
+            fotoEquipajeStorage
         ) as T
     }
 }

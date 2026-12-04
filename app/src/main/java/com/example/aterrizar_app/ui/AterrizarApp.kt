@@ -143,6 +143,9 @@ private fun AterrizarContenido(
             onReintentarReservasRemotas = { viewModel.cargarReservasRemotas() },
             clima = clima,
             onCargarClima = { id -> viewModel.cargarClima(id) },
+            onGuardarFotoEquipaje = { reservaId, archivo, onResult ->
+                viewModel.guardarFotoEquipaje(reservaId, archivo, onResult)
+            },
             onCerrarSesion = onCerrarSesion,
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
         )

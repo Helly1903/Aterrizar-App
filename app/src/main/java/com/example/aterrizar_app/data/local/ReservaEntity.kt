@@ -20,5 +20,7 @@ data class ReservaEntity(
     @ColumnInfo(defaultValue = "NULL")
     val remoteId: String? = null,
     @ColumnInfo(defaultValue = "''")
-    val usuarioId: String = ""
+    val usuarioId: String = "",
+    @ColumnInfo(defaultValue = "NULL")
+    val fotoEquipajePath: String? = null
 )

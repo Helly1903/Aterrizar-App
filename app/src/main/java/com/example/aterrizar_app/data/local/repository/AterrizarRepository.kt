@@ -78,6 +78,7 @@ class AterrizarRepository(
         remoteId: String? = null,
         usuarioId: String
     ) {
+        val reservaExistente = dao.findReservaById(reservaId, usuarioId)
         val entity = ReservaEntity(
             id = reservaId,
             destinoId = destinoId,
@@ -90,14 +91,27 @@ class AterrizarRepository(
             fechaViaje = fechaViaje,
             notas = notas,
             remoteId = remoteId,
-            usuarioId = usuarioId
+            usuarioId = usuarioId,
+            fotoEquipajePath = reservaExistente?.fotoEquipajePath
         )
         dao.updateReserva(entity)
     }
 
-    suspend fun cancelarReserva(reservaId: Int, usuarioId: String) {
-        val existente = dao.findReservaById(reservaId, usuarioId) ?: return
+    suspend fun cancelarReserva(reservaId: Int, usuarioId: String): String? {
+        val existente = dao.findReservaById(reservaId, usuarioId) ?: return null
         dao.deleteReserva(existente)
+        return existente.fotoEquipajePath
+    }
+
+    suspend fun actualizarFotoEquipaje(
+        reservaId: Int,
+        usuarioId: String,
+        fotoPath: String
+    ): String? {
+        val existente = dao.findReservaById(reservaId, usuarioId)
+            ?: throw IllegalStateException("No se encontró la reserva para guardar la foto.")
+        dao.updateReserva(existente.copy(fotoEquipajePath = fotoPath))
+        return existente.fotoEquipajePath
     }
 
     suspend fun vincularReservaRemota(reservaId: Int, usuarioId: String, remoteId: String) {
@@ -120,7 +134,8 @@ class AterrizarRepository(
                 fechaViaje = reserva.fechaViaje,
                 notas = reserva.notas,
                 remoteId = reserva.id,
-                usuarioId = usuarioId
+                usuarioId = usuarioId,
+                fotoEquipajePath = existente?.fotoEquipajePath
             )
         if (existente == null) dao.insertReserva(entidad) else dao.updateReserva(entidad)
     }
@@ -180,7 +195,8 @@ private fun ReservaEntity.toModel(): Reserva? {
         total = total,
         fechaViaje = fechaViaje,
         notas = notas,
-        remoteId = remoteId
+        remoteId = remoteId,
+        fotoEquipajePath = fotoEquipajePath
     )
 }
 
