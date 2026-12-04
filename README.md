@@ -264,19 +264,19 @@ El repositorio local está físicamente en `data/local/repository/AterrizarRepos
 
 Los espacios siguientes muestran capturas nuevas tomadas con la versión actual de la app. 
 
-| Orden | Pantalla o función | Espacio para la captura actualizada |
-|---:|---|---|
-| 1 | Inicio de sesión o registro | capturas/01-acceso.png |
-| 2 | Inicio y catálogo de destinos | `capturas/02-inicio.png` |
-| 3 | Búsqueda y filtros | `capturas/03-busqueda-filtros.png` |
-| 4 | Destinos favoritos | `capturas/04-favoritos.png` |
-| 5 | Formulario de reserva y selección de fecha | `capturas/05-formulario-reserva.png` |
-| 6 | Cotización y confirmación | `capturas/06-cotizacion.png` |
-| 7 | Mis viajes | `capturas/07-mis-viajes.png` |
-| 8 | Progreso del checklist al sacudir el teléfono | `capturas/08-progreso-sensor.png` |
-| 9 | Edición de reserva | `capturas/09-editar-reserva.png` |
-| 10 | Detalle y clima del destino | `capturas/10-detalle-clima.png` |
-| 11 | Foto equipaje y tareas del checklist por cumplir | `capturas/11-checklist.png` |
+| Orden | Pantalla o función | Captura |
+|---:|---|:---:|
+| 1 | Inicio de sesión o registro | <img src="capturas/01-acceso.png" width="180" alt="Inicio de sesión"> |
+| 2 | Inicio y catálogo de destinos | <img src="capturas/02-inicio.png" width="180" alt="Catálogo de destinos"> |
+| 3 | Búsqueda y filtros | <img src="capturas/03-busqueda-filtros.png" width="180" alt="Búsqueda y filtros"> |
+| 4 | Destinos favoritos | <img src="capturas/04-favoritos.png" width="180" alt="Destinos favoritos"> |
+| 5 | Formulario de reserva y selección de fecha | <img src="capturas/05-formulario-reserva.png" width="180" alt="Formulario de reserva"> |
+| 6 | Cotización y confirmación | <img src="capturas/06-cotizacion.png" width="180" alt="Cotización"> |
+| 7 | Mis viajes | <img src="capturas/07-mis-viajes.png" width="180" alt="Mis viajes"> |
+| 8 | Progreso del checklist al sacudir el teléfono | <img src="capturas/08-progreso-sensor.png" width="180" alt="Progreso del checklist"> |
+| 9 | Edición de reserva | <img src="capturas/09-editar-reserva.png" width="180" alt="Edición de reserva"> |
+| 10 | Detalle y clima del destino | <img src="capturas/10-detalle-clima.png" width="180" alt="Detalle y clima"> |
+| 11 | Foto del equipaje y checklist | <img src="capturas/11-checklist.png" width="180" alt="Foto del equipaje y checklist"> |
 
 
 
