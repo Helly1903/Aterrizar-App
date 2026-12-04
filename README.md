@@ -266,7 +266,7 @@ Los espacios siguientes muestran capturas nuevas tomadas con la versión actual 
 
 | Orden | Pantalla o función | Espacio para la captura actualizada |
 |---:|---|---|
-| 1 | Inicio de sesión o registro | `capturas/01-acceso.png` |
+| 1 | Inicio de sesión o registro | capturas/01-acceso.png |
 | 2 | Inicio y catálogo de destinos | `capturas/02-inicio.png` |
 | 3 | Búsqueda y filtros | `capturas/03-busqueda-filtros.png` |
 | 4 | Destinos favoritos | `capturas/04-favoritos.png` |
