@@ -1,171 +1,301 @@
-# ✈️ Aterrizar CO
+# Aterrizar CO
 
-App móvil de una agencia de viajes, hecha con **Kotlin**, **Jetpack Compose**, **MVVM** y **Room (SQLite)**.
+Aplicación Android para explorar destinos turísticos, cotizar viajes y administrar reservas. Está desarrollada en Kotlin con Jetpack Compose, arquitectura MVVM, Room y Retrofit. La interfaz usa una paleta inspirada en el mar y la arena, y permite organizar cada viaje desde la reserva hasta su checklist.
 
-- **Asignatura:** Desarrollo aplicaciones móviles
-- **Autor:** Santiago Mejia
+> Proyecto académico de Desarrollo de Aplicaciones Móviles. Aplicación de demostración; no procesa pagos ni constituye un servicio de reservas comercial.
 
----
+## Funcionalidades
 
-## 1. Nombre y descripción del negocio
+- Explorar ocho destinos, buscar por nombre o país sin distinguir tildes y filtrar por categoría.
+- Guardar destinos favoritos de forma local.
+- Cotizar viajes con fecha elegida en calendario, número de adultos y niños, plan y notas.
+- Crear, consultar, editar y cancelar reservas. Al crear una reserva, se guarda en Room y en MockAPI; las operaciones remotas requieren internet.
+- Iniciar sesión o crear cuentas desde la aplicación. Favoritos, reservas y fotos pertenecen a la cuenta local activa.
+- Consultar clima actual del destino en el detalle del viaje.
+- Mantener un checklist independiente por reserva.
+- Sacudir el teléfono en **Mis viajes** para mostrar temporalmente el avance de los checklists en las tarjetas.
+- Tomar o reemplazar una foto del equipaje desde el detalle de una reserva. La fotografía se guarda en el dispositivo y no se envía a la nube.
 
-**Aterrizar CO** es una agencia de viajes que ofrece paquetes turísticos a destinos nacionales e internacionales. Los destinos se organizan en cuatro categorías: playa, historia, montaña y ciudad.
+## Tecnologías y arquitectura
 
-Cada paquete muestra:
+- Kotlin, Jetpack Compose y Material 3.
+- MVVM, Navigation Compose, Coroutines y Flow.
+- Room (SQLite) con KSP. La base local `aterrizar_database` está en versión 6 e incluye migraciones para conservar los datos de versiones anteriores.
+- Retrofit y Gson para los servicios HTTP.
+- CameraX para la vista previa y captura de fotografías.
+- SensorManager y acelerómetro para detectar la sacudida.
 
-- La duración del viaje (días y noches).
-- El precio por persona, en pesos colombianos.
-- Una foto, una descripción corta y su categoría.
+La interfaz se conecta al ViewModel; el ViewModel delega las operaciones de datos en repositories, y el repository local trabaja con el DAO de Room. Las pantallas no consultan la base de datos directamente.
 
-## 2. Objetivo de la aplicación
+## APIs
 
-Que un cliente pueda, desde su celular:
+### Reservas: MockAPI
 
-1. Explorar, buscar y filtrar destinos por categoría.
-2. Guardar sus destinos favoritos de forma persistente en base de datos local.
-3. Cotizar un viaje según la fecha de salida, el plan, el número de viajeros y notas especiales.
-4. Confirmar, consultar, filtrar, editar y cancelar reservas (CRUD completo).
-5. Gestionar un **checklist interactivo** de preparación para cada viaje reservado.
+La API propia del proyecto usa el recurso `reservas`:
 
-Esta versión implementa arquitectura **MVVM** con **Room (SQLite)** y **Kotlin Coroutines / Flow**, por lo que los favoritos, las reservas y las tareas del checklist se conservan al cerrar la app o rotar la pantalla.
+```text
+Base URL: https://6b11c364346a7b14ea74720a.mockapi.io/
+Recurso:  https://6b11c364346a7b14ea74720a.mockapi.io/reservas
+```
 
-## 3. Pantallas implementadas
+Retrofit implementa las operaciones:
 
-La app cuenta con **6 pantallas** conectadas mediante **Navigation Compose** (`NavController` y `NavHost`), ocultando la barra inferior en las vistas de detalle y formularios:
-
-| Pantalla | Para qué sirve | Archivo |
+| Operación | Método y ruta | Uso |
 |---|---|---|
-| **Inicio** | Explorar los destinos, buscarlos sin tildes por nombre o país y filtrarlos por categoría | `InicioScreen.kt` |
-| **Favoritos** | Ver y gestionar los destinos guardados con el corazón | `FavoritosScreen.kt` |
-| **Mis viajes** | Ver estadísticas globales, buscar/filtrar reservas por plan, editarlas o cancelarlas | `MisViajesScreen.kt` |
-| **Reservar** | Ingresar datos del titular, elegir fecha en calendario, viajeros, plan, notas y cotizar | `ReservarScreen.kt` |
-| **Editar reserva** | Modificar cualquier dato de una reserva existente y recalcular su cotización | `EditarReservaScreen.kt` |
-| **Detalle del viaje** | Consultar toda la información de la reserva y gestionar su checklist de viaje | `DetalleViajeScreen.kt` |
+| Consultar | `GET /reservas` | Sincronizar las reservas de la cuenta activa. |
+| Crear | `POST /reservas` | Guardar una nueva reserva en la nube. |
+| Editar | `PUT /reservas/{id}` | Actualizar una reserva existente. |
+| Eliminar | `DELETE /reservas/{id}` | Cancelar la reserva remota. |
 
-- **Inicio**, **Favoritos** y **Mis viajes** forman la **barra de navegación inferior** con contadores dinámicos.
-- **Reservar** (`reservar/{destinoId}`), **Editar reserva** (`editar_reserva/{reservaId}`) y **Detalle del viaje** (`detalle_viaje/{reservaId}`) reciben argumentos tipados por ruta.
+El objeto de reserva enviado contiene estos campos:
 
-## 4. Funcionalidades
-
-| # | Funcionalidad | Descripción |
+| Campo | Tipo en JSON | Descripción |
 |---|---|---|
-| 1 | **Búsqueda y filtrado de destinos** | Búsqueda insensible a mayúsculas y tildes (`sinTildes()`) combinable con chips de categoría (*Todos, Playa, Historia, Montaña, Ciudad*). |
-| 2 | **Favoritos persistentes (Room)** | Marcado/desmarcado desde cualquier tarjeta (`🤍` / `❤️`) almacenado en la tabla `favoritos` de SQLite. |
-| 3 | **Cotizador y creación de reservas** | Validación de titular y correo, selector de fecha (`DatePickerDialog` bloqueando fechas pasadas), adultos/niños, planes (*Básico ×1.0, Confort ×1.25, Premium ×1.5*), notas opcionales y cálculo en vivo. |
-| 4 | **Gestión y edición de reservas (CRUD)** | Tarjeta resumen con total de reservas, viajeros, inversión acumulada y próxima salida; búsqueda y filtro por plan; edición completa y cancelación con diálogo de confirmación. |
-| 5 | **Checklist por viaje (Entidad relacionada)** | Lista de tareas vinculada por llave foránea (`CASCADE`) a cada reserva, con barra de progreso, sugerencias rápidas en chips, creación, marcado y eliminación. |
+| `id` | texto | Identificador remoto asignado por MockAPI. |
+| `destinoId` | número | Identificador del destino del catálogo. |
+| `nombre`, `correo` | texto | Titular y correo de la reserva. |
+| `adultos`, `ninos`, `total` | número | Viajeros y precio total en COP. |
+| `plan`, `fechaViaje`, `notas`, `usuarioId` | texto | Plan, fecha, notas y usuario local propietario. |
 
-### Reglas de cotización (`Cotizador.kt`)
+La aplicación consulta el recurso y filtra en el dispositivo las reservas cuyo `usuarioId` coincide con la sesión, para guardar las propias en Room. La foto del equipaje no forma parte de este JSON.
 
-- Cada adulto paga el **100 %** y cada niño el **50 %**.
-- El plan elegido multiplica el valor base: **Básico (×1.0)**, **Confort (×1.25)** o **Premium (×1.5)**.
-- Desde **4 viajeros** en total se aplica automáticamente un **10 % de descuento** sobre el subtotal.
+**Importante:** MockAPI es un backend de demostración. El endpoint es público y `usuarioId` sirve para separar los registros que muestra la aplicación, pero no equivale a autenticación o control de acceso del servidor. No se deben guardar datos personales reales ni usar esta configuración como backend de producción.
 
-## 5. Capturas de pantalla
+### Clima: Open-Meteo
 
-| Inicio | Búsqueda y filtro | Favoritos |
-|:---:|:---:|:---:|
-| <img src="capturas/01-inicio.png" width="220"> | <img src="capturas/02-busqueda-filtro.png" width="220"> | <img src="capturas/03-favoritos.png" width="220"> |
+La segunda API es Open-Meteo, consultada desde el detalle del viaje:
 
-| Reservar (datos y fecha) | Reservar (notas y resumen) | Mis viajes y estadísticas |
-|:---:|:---:|:---:|
-| <img src="capturas/04-reservar-formulario.png" width="220"> | <img src="capturas/05-reservar-resumen.png" width="220"> | <img src="capturas/06-mis-viajes.png" width="220"> |
+```text
+https://api.open-meteo.com/v1/forecast
+```
 
-| Filtros en Mis viajes | Editar reserva | Detalle y checklist |
-|:---:|:---:|:---:|
-| <img src="capturas/07-mis-viajes-filtro.png" width="220"> | <img src="capturas/08-editar-reserva.png" width="220"> | <img src="capturas/09-detalle-checklist.png" width="220"> |
+La app envía las coordenadas asociadas al destino y solicita condiciones actuales, incluyendo temperatura, humedad, sensación térmica, código meteorológico y velocidad del viento. Esta integración no requiere API key. El clima depende de internet; durante la carga se muestra su estado y, si ocurre un error, la interfaz ofrece reintentar.
 
-## 6. Cómo ejecutar el proyecto
+## Usuarios de prueba
 
-**Requisitos**
+No hay cuentas precargadas ni credenciales compartidas por defecto. Cada evaluador puede registrar sus propias cuentas desde la pantalla inicial de acceso; las cuentas se almacenan en Room en ese dispositivo y la sesión activa se recuerda con preferencias locales. El registro valida el correo, exige una contraseña de al menos seis caracteres y rechaza un correo que ya exista. Las contraseñas se guardan como hash con sal, no como texto legible.
 
-- Android Studio reciente (Android Gradle Plugin **9.4.1**, Kotlin **2.0.21**, KSP).
-- Android SDK **37** instalado desde *SDK Manager* (`minSdk = 24`, `targetSdk = 36`).
-- Un emulador o dispositivo físico con Android 7.0 (API 24) o superior.
-- Conexión a internet la primera vez para descargar dependencias de Gradle.
+Para comprobar la separación de datos, crea dos cuentas distintas (por ejemplo, **Usuario 1** y **Usuario 2**) con correos y contraseñas de prueba que elijas:
 
-**Pasos**
+1. Registra la primera cuenta, guarda un favorito y crea una reserva.
+2. Cierra sesión desde la esquina superior derecha de Inicio.
+3. Registra otra cuenta con un correo diferente y crea datos distintos.
+4. Cambia entre las cuentas: cada una debe ver solo sus favoritos y reservas.
 
-1. Clona el repositorio:
+Si la entrega necesita credenciales compartidas para el docente, usa cuentas desechables de evaluación y añade sus correos y contraseñas aquí antes de publicar el repositorio. No publiques contraseñas personales.
+
+## Persistencia local
+
+Room conserva favoritos, cuentas, reservas y elementos del checklist. Al crear una reserva, la aplicación requiere que la operación remota termine correctamente y luego guarda la reserva localmente; por eso no se puede crear una reserva nueva sin conexión. La información ya guardada en Room permanece en el dispositivo aunque temporalmente no haya red.
+
+La foto del equipaje se guarda en el directorio privado de archivos de la aplicación; Room almacena la ruta asociada a la reserva. No se añade la imagen al JSON de MockAPI. La migración Room de la versión 5 a la 6 agrega una columna opcional para esa ruta, sin borrar las reservas existentes.
+
+## Estados y manejo de situaciones habituales
+
+- Las pantallas informan cuando están cargando datos y cuando una lista está vacía; los filtros también indican cuando no hay coincidencias.
+- Los fallos de red se muestran en la interfaz y las consultas de clima y sincronización permiten reintentar.
+- Los formularios validan sus campos antes de enviar. Durante el guardado de una reserva se muestra el estado de carga y se deshabilita el botón para evitar envíos repetidos.
+- Al cerrar sesión se limpian los datos visibles. Al cambiar de cuenta, Room y la sincronización remota consultan los datos asociados al usuario activo.
+- La cámara maneja permiso denegado, cámara no disponible y errores al guardar; el acelerómetro se verifica antes de activar el gesto.
+- El listener del acelerómetro se registra y libera con el ciclo de vida de Mis viajes. CameraX se vincula al ciclo de vida del detalle y se libera al cerrar la captura.
+- La aplicación requiere internet para las reservas nuevas y para el clima. Room conserva los datos que ya se guardaron localmente; la guía no requiere que la aplicación funcione completamente sin conexión.
+
+## Sensor
+
+Se utiliza el **acelerómetro** integrado del teléfono. En **Mis viajes**, una sacudida muestra durante unos segundos el progreso del checklist dentro de cada tarjeta y un mensaje para completar las tareas pendientes. La sacudida es un acceso rápido de consulta: no marca tareas automáticamente ni reemplaza el detalle del viaje.
+
+La pantalla verifica si existe un acelerómetro. Si no está disponible, informa al usuario y deja que consulte cada checklist manualmente desde la tarjeta del viaje. El listener se registra mientras la pantalla está activa y se libera al pausarla, salir de ella o quitar el composable.
+
+## Cámara
+
+En el detalle de cada reserva, la sección **Foto de tu equipaje** permite tomar o reemplazar una fotografía. La app solicita el permiso de cámara cuando se toca el botón; si se deniega, informa cómo habilitarlo en los ajustes. También contempla errores al iniciar la cámara o guardar el archivo.
+
+Se admite una foto por reserva. Se conserva en el almacenamiento privado de la aplicación y se puede consultar al volver a abrir el viaje, incluso después de cerrar y reiniciar la app. Si se reemplaza, se actualiza la ruta local; al cancelar la reserva se elimina la foto asociada. La imagen no se sube a MockAPI. La cámara debe probarse en un dispositivo físico con cámara disponible.
+
+## Cómo ejecutar
+
+### Requisitos
+
+- Android Studio con soporte para Android Gradle Plugin 9.4.1 y Kotlin 2.0.21.
+- Android SDK 37 instalado (el módulo usa `minSdk = 24` y `targetSdk = 36`).
+- Emulador o teléfono Android con API 24 o superior.
+- Conexión a internet para sincronizar Gradle, consultar MockAPI y obtener el clima.
+
+### Pasos
+
+1. Clona el repositorio y abre la carpeta raíz en Android Studio:
+
    ```bash
    git clone https://github.com/Helly1903/Aterrizar-App.git
    ```
-2. Abre Android Studio, selecciona **File → Open** y elige la carpeta del proyecto.
-3. Espera a que finalice la sincronización de **Gradle**.
-4. Selecciona un emulador o conecta tu dispositivo con depuración USB activada.
-5. Presiona **▶ Run 'app'**.
 
-## 7. Estructura del proyecto
+2. Espera a que termine **Gradle Sync**. La primera sincronización puede descargar Gradle y dependencias.
+3. Selecciona un emulador o conecta un teléfono con depuración USB activada.
+4. Ejecuta la configuración **app** con **Run**.
+5. En la pantalla de acceso, registra una cuenta o inicia sesión con una cuenta creada previamente en ese mismo dispositivo.
+
+### Guía rápida de pruebas
+
+| Función | Pasos y resultado esperado |
+|---|---|
+| Catálogo, búsqueda y filtros | En Inicio, busca un destino o país, prueba una búsqueda sin tildes y cambia de categoría. |
+| Favoritos | Marca un destino, abre Favoritos y comprueba que aparece. Cierra y abre la app para comprobar persistencia. |
+| Reserva local y remota | Con internet, abre un destino, completa el formulario y selecciona la fecha desde el calendario. Confirma: debe aparecer en Mis viajes y crearse en el recurso `reservas` de MockAPI. |
+| Edición y cancelación | Edita una reserva y revisa los cambios en la tarjeta y en MockAPI. Cancélala y confirma que desaparece de ambos. |
+| Clima | Abre el detalle de un viaje con internet. Se muestra la carga y luego las condiciones actuales del destino. Si falla la conexión, usa **Reintentar**. |
+| Checklist | En el detalle, agrega una tarea, márcala y revisa la barra de progreso. Cierra y abre el detalle para comprobar que sigue guardada. |
+| Sensor | En Mis viajes, sacude el teléfono. Cada tarjeta muestra temporalmente el progreso y un mensaje según las tareas pendientes. Si el teléfono no tiene acelerómetro, la app informa que el checklist se consulta manualmente. |
+| Cámara | En el detalle, toca **Tomar foto**, concede el permiso y captura el equipaje. La imagen debe aparecer en la reserva. Sal de la app y vuelve a abrirla para comprobar que se conserva. Prueba también denegar el permiso. |
+| Separación por usuario | Crea reservas y favoritos con una cuenta, cierra sesión, entra con otra y verifica que sus datos son distintos. |
+| Datos sin red | Desactiva internet para observar el error y la opción de reintento en el clima o sincronización. Crear reservas nuevas sí requiere conexión; los datos ya guardados en Room permanecen en el dispositivo. |
+
+## Estructura del proyecto
 
 ```text
-Aterrizar-App-master/
-├── capturas/                                    Capturas de pantalla usadas en el README
-└── app/
-    ├── EstadoReserva.kt                         Enum con estados visuales de reserva
-    └── src/main/java/com/example/aterrizar_app/
-        ├── MainActivity.kt                      Punto de entrada, instancia Database, Repository y ViewModel
-        ├── Util/
-        │   ├── Cotizador.kt                     Lógica de cálculo de subtotal, descuento y total
-        │   └── Formato.kt                       Formato de moneda COP, normalización sin tildes y texto de viajeros
-        ├── data/
-        │   ├── DestinosData.kt                  Catálogo inicial de 8 destinos turísticos
-        │   └── local/
-        │       ├── AterrizarDao.kt              Consultas y operaciones CRUD con Flow y suspend
-        │       ├── AterrizarDatabase.kt         Base de datos Room (aterrizar_database, versión 3)
-        │       ├── ChecklistItemEntity.kt       Entidad Room de tareas con ForeignKey a ReservaEntity
-        │       ├── FavoritoEntity.kt            Entidad Room para destinos favoritos
-        │       ├── ReservaEntity.kt             Entidad Room para reservas confirmadas
-        │       └── repository/
-        │           └── AterrizarRepository.kt   Repositorio que mapea entidades Room a modelos de dominio
-        ├── model/
-        │   ├── Categoria.kt                     Enum de categorías con etiqueta y color
-        │   ├── ChecklistItem.kt                 Modelo de dominio para ítems del checklist
-        │   ├── Cotizacion.kt                    Modelo con subtotal, descuento y total
-        │   ├── Destino.kt                       Modelo de paquete turístico
-        │   ├── Plan.kt                          Enum de planes (Básico, Confort, Premium)
-        │   └── Reserva.kt                       Modelo de dominio de reserva confirmada
-        └── ui/
-            ├── AterrizarApp.kt                  Scaffold raíz, estado reactivo y control de barra inferior
-            ├── components/
-            │   ├── Buscador.kt                  Campo de búsqueda estilizado
-            │   ├── CamposTexto.kt               Colores compartidos para OutlinedTextField
-            │   ├── CategoriaChip.kt             Chips seleccionables y fila horizontal de categorías
-            │   ├── ContadorViajeros.kt          Selector numérico con botones + y −
-            │   ├── DestinoCard.kt               Tarjeta de destino con imagen, badge y botón de favorito
-            │   ├── EstadisticasViajesCard.kt    Tarjeta resumen con métricas y próxima fecha de salida
-            │   ├── EstadoVacio.kt               Vista informativa para listas vacías
-            │   ├── FilaResumen.kt               Fila clave-valor para desgloses de cotización y detalle
-            │   ├── Header.kt                    Encabezado con degradado, fuente Fredoka y avión en Canvas
-            │   ├── ReservarCard.kt              Tarjeta de reserva con acciones de checklist, editar y cancelar
-            │   ├── SelectorFechaViaje.kt        Campo de fecha integrado con DatePickerDialog de Material 3
-            │   └── TituloSeccion.kt             Encabezado tipográfico de sección
-            ├── navigation/
-            │   ├── AterrizarNavHost.kt          Grafo de navegación con rutas estáticas y con argumentos
-            │   ├── BarraInferior.kt             NavigationBar con contadores de favoritos y viajes
-            │   └── Rutas.kt                     Definición de rutas e ítems de la barra inferior
-            ├── screens/
-            │   ├── DetalleViajeScreen.kt        Detalle completo de reserva y checklist interactivo
-            │   ├── EditarReservaScreen.kt       Formulario de edición de reservas existentes
-            │   ├── FavoritosScreen.kt           Listado de destinos guardados como favoritos
-            │   ├── InicioScreen.kt              Pantalla principal con búsqueda y filtro por categoría
-            │   ├── MisViajesScreen.kt           Gestión de reservas, estadísticas y filtros por plan
-            │   └── ReservarScreen.kt            Formulario de nueva reserva y cotización en vivo
-            ├── theme/
-            │   ├── Color.kt                     Paleta de colores de la marca
-            │   ├── Theme.kt                     Esquema de color Material 3
-            │   └── Type.kt                      Configuración tipográfica
-            └── viewmodel/
-                └── AterrizarViewModel.kt        ViewModel y Factory con StateFlow para la UI
+Aterrizar-App/
+├── capturas/                                  Capturas existentes para documentación
+├── app/
+│   ├── build.gradle.kts                       Configuración y dependencias del módulo Android
+│   └── src/main/
+│       ├── AndroidManifest.xml                 Permisos de internet y cámara
+│       ├── java/com/example/aterrizar_app/
+│       │   ├── MainActivity.kt                 Inicializa Room, repositories y ViewModel
+│       │   ├── Util/                           El paquete Kotlin declarado es util
+│       │   │   ├── Cotizador.kt                Cálculo de subtotal, plan, descuento y total
+│       │   │   └── Formato.kt                  Formatos de moneda, viajeros y búsqueda
+│       │   ├── camera/
+│       │   │   ├── CapturaFotoEquipajeDialog.kt Vista previa y captura con CameraX
+│       │   │   └── FotoEquipajeStorage.kt      Almacenamiento privado de fotos
+│       │   ├── data/
+│       │   │   ├── DestinosData.kt             Catálogo de destinos
+│       │   │   ├── local/
+│       │   │   │   ├── AterrizarDao.kt         Consultas Room para reservas, favoritos y checklist
+│       │   │   │   ├── AterrizarDatabase.kt    Base local y migraciones Room
+│       │   │   │   ├── ChecklistItemEntity.kt  Entidad de tareas relacionadas con una reserva
+│       │   │   │   ├── FavoritoEntity.kt       Entidad de favoritos por usuario
+│       │   │   │   ├── ReservaEntity.kt        Entidad de reserva y ruta local de foto
+│       │   │   │   ├── UsuarioDao.kt           Consultas y registro local de usuarios
+│       │   │   │   ├── UsuarioEntity.kt        Entidad de usuario
+│       │   │   │   └── repository/
+│       │   │   │       └── AterrizarRepository.kt Mapeo de Room a modelos
+│       │   │   ├── remote/
+│       │   │   │   ├── ReservaRemotaDto.kt     Modelo de transferencia para MockAPI
+│       │   │   │   ├── ReservasApiService.kt   Endpoints REST de reservas
+│       │   │   │   ├── RetrofitClient.kt       Configuración Retrofit de ambas APIs
+│       │   │   │   ├── repository/
+│       │   │   │   │   └── ReservasRemotasRepository.kt Operaciones remotas de reservas
+│       │   │   │   └── weather/
+│       │   │   │       ├── ClimaApiService.kt  Endpoint de Open-Meteo
+│       │   │   │       ├── ClimaRepository.kt  Consulta y mapeo del clima
+│       │   │   │       ├── ClimaRespuestaDto.kt Respuesta de clima
+│       │   │   │       └── CoordenadasDestino.kt Coordenadas por destino
+│       │   │   └── session/
+│       │   │       ├── SessionRepository.kt    Registro, login y logout local
+│       │   │       └── UsuarioSesion.kt        Modelo de sesión
+│       │   ├── model/                          Modelos de dominio
+│       │   ├── sensors/
+│       │   │   └── ShakeGestureDetector.kt     Acelerómetro y ciclo de vida del listener
+│       │   └── ui/
+│       │       ├── AterrizarApp.kt             Integra sesión, navegación y ViewModel
+│       │       ├── components/
+│       │       │   ├── Buscador.kt
+│       │       │   ├── CamposTexto.kt
+│       │       │   ├── CategoriaChip.kt
+│       │       │   ├── ClimaDestinoCard.kt
+│       │       │   ├── ContadorViajeros.kt
+│       │       │   ├── DestinoCard.kt
+│       │       │   ├── EstadisticasViajesCard.kt
+│       │       │   ├── EstadoVacio.kt
+│       │       │   ├── FilaResumen.kt
+│       │       │   ├── Header.kt
+│       │       │   ├── ReservarCard.kt
+│       │       │   ├── ReservasRemotasSection.kt
+│       │       │   ├── SelectorFechaViaje.kt
+│       │       │   └── TituloSeccion.kt
+│       │       ├── navigation/
+│       │       │   ├── AterrizarNavHost.kt
+│       │       │   ├── BarraInferior.kt
+│       │       │   └── Rutas.kt
+│       │       ├── screens/
+│       │       │   ├── DetalleViajeScreen.kt
+│       │       │   ├── EditarReservaScreen.kt
+│       │       │   ├── FavoritosScreen.kt
+│       │       │   ├── InicioScreen.kt
+│       │       │   ├── LoginScreen.kt
+│       │       │   ├── MisViajesScreen.kt
+│       │       │   └── ReservarScreen.kt
+│       │       ├── theme/
+│       │       │   ├── Color.kt
+│       │       │   ├── Theme.kt
+│       │       │   └── Type.kt
+│       │       └── viewmodel/
+│       │           ├── AterrizarViewModel.kt
+│       │           ├── AuthUiState.kt
+│       │           ├── ClimaUiState.kt
+│       │           └── ReservasRemotasUiState.kt
+│       ├── model/
+│       │   ├── Categoria.kt
+│       │   ├── ChecklistItem.kt
+│       │   ├── ClimaActual.kt
+│       │   ├── Cotizacion.kt
+│       │   ├── Destino.kt
+│       │   ├── Plan.kt
+│       │   ├── Reserva.kt
+│       │   └── ReservaRemota.kt
+│       └── res/                                Imágenes de destinos, fuentes e identidad visual
+├── gradle/
+│   ├── libs.versions.toml                      Catálogo de versiones y dependencias
+│   └── wrapper/                                Gradle Wrapper
+├── build.gradle.kts                            Configuración Gradle raíz
+├── settings.gradle.kts                         Módulos y repositorios
+└── README.md
 ```
 
-## 8. Tecnologías y conceptos aplicados
+El repositorio local está físicamente en `data/local/repository/AterrizarRepository.kt` y declara el paquete Kotlin `com.example.aterrizar_app.data.repository`. Los archivos de la carpeta `Util/` declaran el paquete `com.example.aterrizar_app.util`.
 
-| Concepto / Tecnología | Dónde se usa |
-|---|---|
-| **Arquitectura MVVM** | `AterrizarViewModel`, `AterrizarViewModelFactory` y `AterrizarRepository` desacoplan la UI de los datos |
-| **Room SQLite + KSP** | `AterrizarDatabase` con 3 entidades (`FavoritoEntity`, `ReservaEntity`, `ChecklistItemEntity`) y relación `ForeignKey` (`CASCADE`) |
-| **Kotlin Coroutines & Flow** | `Flow` en DAO/Repository recolectados como `StateFlow` mediante `stateIn` y `collectAsState()` |
-| **Navigation Compose** | `NavHost`, `NavController`, barra inferior condicional y rutas con argumentos (`destinoId`, `reservaId`) |
-| **Layouts y listas Compose** | `Scaffold`, `Column`, `Row`, `Box`, `LazyColumn`, `LazyRow` y `verticalScroll` |
-| **Material 3** | `DatePickerDialog`, `LinearProgressIndicator`, `Checkbox`, `NavigationBar`, `Card`, `OutlinedTextField`, `AlertDialog` |
-| **Canvas personalizado** | `Header.kt` dibuja la trayectoria punteada y el avión de la marca |
+## Capturas actuales
+
+Estas capturas ya están en la carpeta `capturas/` y se muestran en el README:
+
+| Inicio | Búsqueda y filtro | Favoritos |
+|:---:|:---:|:---:|
+| <img src="capturas/01-inicio.png" width="210" alt="Inicio"> | <img src="capturas/02-busqueda-filtro.png" width="210" alt="Búsqueda y filtro"> | <img src="capturas/03-favoritos.png" width="210" alt="Favoritos"> |
+
+| Formulario de reserva | Resumen de cotización | Mis viajes |
+|:---:|:---:|:---:|
+| <img src="capturas/04-reservar-formulario.png" width="210" alt="Formulario de reserva"> | <img src="capturas/05-reservar-resumen.png" width="210" alt="Resumen de reserva"> | <img src="capturas/06-mis-viajes.png" width="210" alt="Mis viajes"> |
+
+| Filtros de viajes | Editar reserva | Detalle y checklist |
+|:---:|:---:|:---:|
+| <img src="capturas/07-mis-viajes-filtro.png" width="210" alt="Filtros en Mis viajes"> | <img src="capturas/08-editar-reserva.png" width="210" alt="Editar reserva"> | <img src="capturas/09-detalle-checklist.png" width="210" alt="Detalle del viaje y checklist"> |
+
+## Capturas adicionales recomendadas
+
+El repositorio ya incluye capturas del catálogo, búsqueda, favoritos, formularios, Mis viajes, edición y checklist en `capturas/`. Para documentar las funciones añadidas, recomiendo tomar también estas imágenes desde el teléfono:
+
+- `10-inicio-sesion.png`: pantalla de acceso o registro.
+- `11-clima-destino.png`: detalle mostrando el clima cargado.
+- `12-sacudida-checklist.png`: Mis viajes después de sacudir, con barras/mensajes en las tarjetas.
+- `13-foto-equipaje.png`: detalle con la foto guardada.
+- `14-dos-usuarios.png`: opcional; dos capturas separadas mostrando que cada usuario ve sus propios viajes. Oculta correos y datos personales antes de compartir.
+
+Para agregarlas, guarda cada captura PNG dentro de la carpeta `capturas/` con esos nombres. Luego puedes incrustarla en Markdown con:
+
+```markdown
+![Detalle del viaje con clima](capturas/11-clima-destino.png)
+```
+
+Para mostrar varias imágenes en una tabla, usa una celda por captura y ajusta `width`, como en la sección de capturas que ya existe arriba. Las imágenes nuevas no se incluyen hasta que se tomen y se copien al repositorio.
+
+## Guion breve para el pitch (5 minutos)
+
+1. **0:00–0:40 — Problema y propuesta:** Aterrizar reúne descubrimiento de destinos, cotización y organización del viaje.
+2. **0:40–1:40 — Explorar y reservar:** mostrar búsqueda/filtros y crear una reserva con fecha, viajeros y plan.
+3. **1:40–2:40 — Datos y usuarios:** explicar Room, sincronización CRUD con MockAPI y separación por cuenta.
+4. **2:40–3:40 — Preparar el viaje:** mostrar detalle, clima de Open-Meteo y checklist; sacudir para consultar su avance.
+5. **3:40–4:30 — Cámara y persistencia:** capturar el equipaje y volver a abrir la reserva para mostrar la fotografía guardada.
+6. **4:30–5:00 — Cierre:** resumir las tecnologías y mostrar el manejo de estados de carga, errores, reintentos y permisos.
+
+## Autor
+
+Proyecto académico de **Santiago Mejía** — Desarrollo de Aplicaciones Móviles.
