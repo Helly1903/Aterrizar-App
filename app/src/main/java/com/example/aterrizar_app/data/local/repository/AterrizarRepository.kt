@@ -11,26 +11,27 @@ import com.example.aterrizar_app.model.Plan
 import com.example.aterrizar_app.model.Reserva
 import com.example.aterrizar_app.model.ReservaRemota
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 class AterrizarRepository(
     private val dao: AterrizarDao
 ) {
 
-    val favoritos: Flow<Set<Int>> = dao.observeFavoritos().map { entities ->
+    fun observarFavoritos(usuarioId: String): Flow<Set<Int>> = dao.observeFavoritos(usuarioId).map { entities ->
         entities.map { it.destinoId }.toSet()
     }
 
-    val reservas: Flow<List<Reserva>> = dao.observeReservas().map { entities ->
+    fun observarReservas(usuarioId: String): Flow<List<Reserva>> = dao.observeReservas(usuarioId).map { entities ->
         entities.mapNotNull { entity -> entity.toModel() }
     }
 
-    suspend fun alternarFavorito(destinoId: Int) {
-        val existente = dao.findFavoritoById(destinoId)
+    suspend fun alternarFavorito(usuarioId: String, destinoId: Int) {
+        val existente = dao.findFavoritoById(usuarioId, destinoId)
         if (existente != null) {
             dao.deleteFavorito(existente)
         } else {
-            dao.insertFavorito(FavoritoEntity(destinoId = destinoId))
+            dao.insertFavorito(FavoritoEntity(usuarioId = usuarioId, destinoId = destinoId))
         }
     }
 
@@ -44,7 +45,8 @@ class AterrizarRepository(
         total: Int,
         fechaViaje: String = "",
         notas: String = "",
-        remoteId: String? = null
+        remoteId: String? = null,
+        usuarioId: String
     ) {
         val entity = ReservaEntity(
             destinoId = destino.id,
@@ -56,7 +58,8 @@ class AterrizarRepository(
             total = total,
             fechaViaje = fechaViaje,
             notas = notas,
-            remoteId = remoteId
+            remoteId = remoteId,
+            usuarioId = usuarioId
         )
         dao.insertReserva(entity)
     }
@@ -72,7 +75,8 @@ class AterrizarRepository(
         total: Int,
         fechaViaje: String,
         notas: String,
-        remoteId: String? = null
+        remoteId: String? = null,
+        usuarioId: String
     ) {
         val entity = ReservaEntity(
             id = reservaId,
@@ -85,23 +89,25 @@ class AterrizarRepository(
             total = total,
             fechaViaje = fechaViaje,
             notas = notas,
-            remoteId = remoteId
+            remoteId = remoteId,
+            usuarioId = usuarioId
         )
         dao.updateReserva(entity)
     }
 
-    suspend fun cancelarReserva(reservaId: Int) {
-        val existente = dao.findReservaById(reservaId) ?: return
+    suspend fun cancelarReserva(reservaId: Int, usuarioId: String) {
+        val existente = dao.findReservaById(reservaId, usuarioId) ?: return
         dao.deleteReserva(existente)
     }
 
-    suspend fun vincularReservaRemota(reservaId: Int, remoteId: String) {
-        val existente = dao.findReservaById(reservaId) ?: return
+    suspend fun vincularReservaRemota(reservaId: Int, usuarioId: String, remoteId: String) {
+        val existente = dao.findReservaById(reservaId, usuarioId) ?: return
         dao.updateReserva(existente.copy(remoteId = remoteId))
     }
 
-    suspend fun guardarReservaRemota(reserva: ReservaRemota) {
+    suspend fun guardarReservaRemota(reserva: ReservaRemota, usuarioId: String) {
         val existente = dao.findReservaByRemoteId(reserva.id)
+        if (existente != null && existente.usuarioId.isNotEmpty() && existente.usuarioId != usuarioId) return
         val entidad = ReservaEntity(
                 id = existente?.id ?: 0,
                 destinoId = reserva.destinoId,
@@ -113,10 +119,14 @@ class AterrizarRepository(
                 total = reserva.total,
                 fechaViaje = reserva.fechaViaje,
                 notas = reserva.notas,
-                remoteId = reserva.id
+                remoteId = reserva.id,
+                usuarioId = usuarioId
             )
         if (existente == null) dao.insertReserva(entidad) else dao.updateReserva(entidad)
     }
+
+    suspend fun reservasDeUsuario(usuarioId: String): List<Reserva> =
+        dao.observeReservas(usuarioId).first().mapNotNull { it.toModel() }
 
     fun observarChecklist(reservaId: Int): Flow<List<ChecklistItem>> =
         dao.observeChecklistPorReserva(reservaId).map { lista ->

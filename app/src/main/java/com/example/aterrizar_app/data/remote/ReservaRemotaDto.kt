@@ -13,7 +13,8 @@ data class ReservaRemotaDto(
     @SerializedName("plan") val plan: String? = null,
     @SerializedName("total") val total: Int? = null,
     @SerializedName("fechaViaje") val fechaViaje: String? = null,
-    @SerializedName("notas") val notas: String? = null
+    @SerializedName("notas") val notas: String? = null,
+    @SerializedName("usuarioId") val usuarioId: String? = null
 ) {
     fun toModel(): ReservaRemota? {
         val idValido = id ?: return null
@@ -31,7 +32,8 @@ data class ReservaRemotaDto(
             plan = plan ?: "BASICO",
             total = total ?: 0,
             fechaViaje = fechaViaje.orEmpty(),
-            notas = notas.orEmpty()
+            notas = notas.orEmpty(),
+            usuarioId = usuarioId.orEmpty()
         )
     }
 }
@@ -46,5 +48,6 @@ fun ReservaRemota.toDto(): ReservaRemotaDto = ReservaRemotaDto(
     plan = plan,
     total = total,
     fechaViaje = fechaViaje,
-    notas = notas
+    notas = notas,
+    usuarioId = usuarioId
 )

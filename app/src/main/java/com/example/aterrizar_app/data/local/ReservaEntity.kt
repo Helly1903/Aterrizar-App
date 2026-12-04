@@ -18,5 +18,7 @@ data class ReservaEntity(
     val fechaViaje: String = "",
     val notas: String = "",
     @ColumnInfo(defaultValue = "NULL")
-    val remoteId: String? = null
+    val remoteId: String? = null,
+    @ColumnInfo(defaultValue = "''")
+    val usuarioId: String = ""
 )

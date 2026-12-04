@@ -10,5 +10,6 @@ data class ReservaRemota(
     val plan: String,
     val total: Int,
     val fechaViaje: String,
-    val notas: String
+    val notas: String,
+    val usuarioId: String = ""
 )

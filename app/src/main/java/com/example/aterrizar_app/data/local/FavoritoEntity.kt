@@ -1,9 +1,9 @@
 package com.example.aterrizar_app.data.local
 
 import androidx.room.Entity
-import androidx.room.PrimaryKey
 
-@Entity(tableName = "favoritos")
+@Entity(tableName = "favoritos", primaryKeys = ["usuarioId", "destinoId"])
 data class FavoritoEntity(
-    @PrimaryKey val destinoId: Int
+    @androidx.room.ColumnInfo(defaultValue = "''") val usuarioId: String,
+    val destinoId: Int
 )

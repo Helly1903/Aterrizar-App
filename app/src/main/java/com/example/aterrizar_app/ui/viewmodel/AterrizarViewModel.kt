@@ -6,16 +6,18 @@ import androidx.lifecycle.viewModelScope
 import com.example.aterrizar_app.data.repository.AterrizarRepository
 import com.example.aterrizar_app.data.remote.repository.ReservasRemotasRepository
 import com.example.aterrizar_app.data.remote.weather.ClimaRepository
+import com.example.aterrizar_app.data.session.SessionRepository
 import com.example.aterrizar_app.model.ChecklistItem
 import com.example.aterrizar_app.model.Destino
 import com.example.aterrizar_app.model.Plan
+import com.example.aterrizar_app.model.Reserva
 import com.example.aterrizar_app.model.ReservaRemota
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 import java.io.IOException
@@ -24,63 +26,166 @@ import retrofit2.HttpException
 class AterrizarViewModel(
     private val repository: AterrizarRepository,
     private val reservasRemotasRepository: ReservasRemotasRepository,
-    private val climaRepository: ClimaRepository
+    private val climaRepository: ClimaRepository,
+    private val sessionRepository: SessionRepository
 ) : ViewModel() {
+
+    private val _authState = MutableStateFlow(AuthUiState())
+    val authState = _authState.asStateFlow()
 
     private val _clima = MutableStateFlow(ClimaUiState())
     val clima = _clima.asStateFlow()
 
     private val _reservasRemotas = MutableStateFlow(ReservasRemotasUiState())
     val reservasRemotas = _reservasRemotas.asStateFlow()
+    private var sincronizacionId = 0
+    private var usuarioEnSincronizacion: String? = null
+
+    private val _favoritos = MutableStateFlow<Set<Int>>(emptySet())
+    val favoritos = _favoritos.asStateFlow()
+
+    private val _reservas = MutableStateFlow(emptyList<Reserva>())
+    val reservas = _reservas.asStateFlow()
 
     init {
-        cargarReservasRemotas()
+        viewModelScope.launch {
+            sessionRepository.sesion.collectLatest { usuario ->
+                limpiarDatosVisibles()
+                if (usuario != null) {
+                    combine(
+                        repository.observarFavoritos(usuario.id),
+                        repository.observarReservas(usuario.id)
+                    ) { favoritosUsuario, reservasUsuario ->
+                        favoritosUsuario to reservasUsuario
+                    }.collect { (favoritosUsuario, reservasUsuario) ->
+                        _favoritos.value = favoritosUsuario
+                        _reservas.value = reservasUsuario
+                    }
+                }
+            }
+        }
     }
 
-    val favoritos = repository.favoritos.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptySet()
-    )
+    private fun limpiarDatosVisibles() {
+        _favoritos.value = emptySet()
+        _reservas.value = emptyList()
+    }
 
-    val reservas = repository.reservas.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = emptyList()
-    )
-
-    fun cargarReservasRemotas() {
-        if (_reservasRemotas.value.cargando || _reservasRemotas.value.guardando) return
-        _reservasRemotas.update { it.copy(cargando = true, error = null) }
+    fun restaurarSesion() {
+        if (!_authState.value.inicializando) return
         viewModelScope.launch {
             try {
-                val lista = reservasRemotasRepository.obtenerReservas()
-                lista.forEach { repository.guardarReservaRemota(it) }
-                repository.reservas.first()
-                    .filter { it.remoteId == null }
-                    .forEach { reserva ->
-                        val remota = reservasRemotasRepository.crearReserva(
-                            ReservaRemota(
-                                id = "",
-                                destinoId = reserva.destino.id,
-                                nombre = reserva.nombre,
-                                correo = reserva.correo,
-                                adultos = reserva.adultos,
-                                ninos = reserva.ninos,
-                                plan = reserva.plan.name,
-                                total = reserva.total,
-                                fechaViaje = reserva.fechaViaje,
-                                notas = reserva.notas
-                            )
-                        )
-                        repository.vincularReservaRemota(reserva.id, remota.id)
+                val usuario = sessionRepository.restaurarSesion()
+                _authState.value = AuthUiState(inicializando = false, usuario = usuario)
+                usuario?.let { sincronizarReservasRemotas(it.id) }
+            } catch (_: Exception) {
+                _authState.value = AuthUiState(
+                    inicializando = false,
+                    error = "No se pudo cargar la sesión. Cierra y vuelve a abrir la app."
+                )
+            }
+        }
+    }
+
+    fun iniciarSesion(correo: String, contrasena: String) {
+        if (_authState.value.cargando) return
+        _authState.update { it.copy(cargando = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val usuario = sessionRepository.iniciarSesion(correo, contrasena)
+                limpiarDatosVisibles()
+                _authState.value = AuthUiState(inicializando = false, usuario = usuario)
+                sincronizarReservasRemotas(usuario.id)
+            } catch (error: Exception) {
+                _authState.update { it.copy(cargando = false, error = error.message ?: "No se pudo iniciar sesión.") }
+            }
+        }
+    }
+
+    fun registrarUsuario(correo: String, contrasena: String) {
+        if (_authState.value.cargando) return
+        _authState.update { it.copy(cargando = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val usuario = sessionRepository.registrar(correo, contrasena)
+                limpiarDatosVisibles()
+                _authState.value = AuthUiState(inicializando = false, usuario = usuario)
+                sincronizarReservasRemotas(usuario.id)
+            } catch (error: Exception) {
+                _authState.update {
+                    it.copy(cargando = false, error = error.message ?: "No se pudo crear la cuenta.")
+                }
+            }
+        }
+    }
+
+    fun cerrarSesion() {
+        sincronizacionId++
+        usuarioEnSincronizacion = null
+        sessionRepository.cerrarSesion()
+        limpiarDatosVisibles()
+        _authState.value = AuthUiState(inicializando = false)
+        _reservasRemotas.value = ReservasRemotasUiState()
+        _clima.value = ClimaUiState()
+    }
+
+    fun cargarReservasRemotas() {
+        val usuarioId = sessionRepository.sesion.value?.id ?: return
+        sincronizarReservasRemotas(usuarioId)
+    }
+
+    private fun sincronizarReservasRemotas(usuarioId: String) {
+        if (_reservasRemotas.value.cargando && usuarioEnSincronizacion == usuarioId) return
+        if (_reservasRemotas.value.guardando) return
+        usuarioEnSincronizacion = usuarioId
+        val idSincronizacion = ++sincronizacionId
+        _reservasRemotas.value = ReservasRemotasUiState(cargando = true)
+        viewModelScope.launch {
+            try {
+                val todasEnLaNube = reservasRemotasRepository.obtenerReservas()
+                val propiasEnLaNube = todasEnLaNube.filter { it.usuarioId == usuarioId }
+                propiasEnLaNube.forEach { repository.guardarReservaRemota(it, usuarioId) }
+
+                val sincronizadas = propiasEnLaNube.toMutableList()
+                repository.reservasDeUsuario(usuarioId).forEach { reserva ->
+                    val remotaExistente = reserva.remoteId?.let { id ->
+                        todasEnLaNube.firstOrNull { it.id == id }
                     }
-                _reservasRemotas.update {
-                    it.copy(reservas = lista, cargando = false, error = null)
+                    val datos = ReservaRemota(
+                        id = remotaExistente?.id.orEmpty(),
+                        destinoId = reserva.destino.id,
+                        nombre = reserva.nombre,
+                        correo = reserva.correo,
+                        adultos = reserva.adultos,
+                        ninos = reserva.ninos,
+                        plan = reserva.plan.name,
+                        total = reserva.total,
+                        fechaViaje = reserva.fechaViaje,
+                        notas = reserva.notas,
+                        usuarioId = usuarioId
+                    )
+                    when {
+                        remotaExistente == null || remotaExistente.usuarioId.isNotBlank() &&
+                                remotaExistente.usuarioId != usuarioId -> {
+                            val creada = reservasRemotasRepository.crearReserva(datos)
+                            repository.vincularReservaRemota(reserva.id, usuarioId, creada.id)
+                            sincronizadas.add(creada)
+                        }
+                        remotaExistente != null && remotaExistente.usuarioId.isBlank() -> {
+                            val actualizada = datos.copy(id = remotaExistente.id)
+                            reservasRemotasRepository.actualizarReserva(actualizada)
+                            sincronizadas.add(actualizada)
+                        }
+                    }
+                }
+                if (sincronizacionId == idSincronizacion && sessionRepository.sesion.value?.id == usuarioId) {
+                    _reservasRemotas.value = ReservasRemotasUiState(
+                        reservas = sincronizadas.distinctBy { reserva -> reserva.id }
+                    )
                 }
             } catch (error: Exception) {
-                _reservasRemotas.update {
-                    it.copy(cargando = false, error = mensajeError(error))
+                if (sincronizacionId == idSincronizacion && sessionRepository.sesion.value?.id == usuarioId) {
+                    _reservasRemotas.value = ReservasRemotasUiState(error = mensajeError(error))
                 }
             }
         }
@@ -110,59 +215,6 @@ class AterrizarViewModel(
         }
     }
 
-    fun crearReservaRemota(reserva: ReservaRemota) {
-        ejecutarCambioRemoto("Reserva creada en MockAPI") {
-            reservasRemotasRepository.crearReserva(reserva)
-        }
-    }
-
-    fun actualizarReservaRemota(reserva: ReservaRemota) {
-        ejecutarCambioRemoto("Reserva actualizada en MockAPI") {
-            reservasRemotasRepository.actualizarReserva(reserva)
-        }
-    }
-
-    fun eliminarReservaRemota(id: String) {
-        ejecutarCambioRemoto("Reserva eliminada de MockAPI") {
-            reservasRemotasRepository.eliminarReserva(id)
-        }
-    }
-
-    private fun ejecutarCambioRemoto(mensaje: String, cambio: suspend () -> Unit) {
-        if (_reservasRemotas.value.guardando || _reservasRemotas.value.cargando) return
-        _reservasRemotas.update {
-            it.copy(guardando = true, error = null, mensajeExito = null)
-        }
-        viewModelScope.launch {
-            var cambioRealizado = false
-            try {
-                cambio()
-                cambioRealizado = true
-                val lista = reservasRemotasRepository.obtenerReservas()
-                _reservasRemotas.update {
-                    it.copy(
-                        reservas = lista,
-                        guardando = false,
-                        error = null,
-                        mensajeExito = mensaje
-                    )
-                }
-            } catch (error: Exception) {
-                _reservasRemotas.update {
-                    it.copy(
-                        guardando = false,
-                        error = if (cambioRealizado) {
-                            "Se guardó el cambio, pero no se pudo actualizar la lista. Reintenta."
-                        } else {
-                            mensajeError(error)
-                        },
-                        mensajeExito = if (cambioRealizado) mensaje else null
-                    )
-                }
-            }
-        }
-    }
-
     private fun mensajeError(error: Exception): String = when (error) {
         is IOException -> "No se pudo conectar. Revisa Internet e inténtalo de nuevo."
         is HttpException -> "MockAPI respondió con error (${error.code()}). Inténtalo de nuevo."
@@ -170,8 +222,9 @@ class AterrizarViewModel(
     }
 
     fun alternarFavorito(destinoId: Int) {
+        val usuarioId = sessionRepository.sesion.value?.id ?: return
         viewModelScope.launch {
-            repository.alternarFavorito(destinoId)
+            repository.alternarFavorito(usuarioId, destinoId)
         }
     }
 
@@ -187,6 +240,10 @@ class AterrizarViewModel(
         notas: String = "",
         onResult: (String?) -> Unit = {}
     ) {
+        val usuarioId = sessionRepository.sesion.value?.id ?: run {
+            onResult("Inicia sesión para crear una reserva.")
+            return
+        }
         if (_reservasRemotas.value.guardando) return
         _reservasRemotas.update { it.copy(guardando = true, error = null, mensajeExito = null) }
         viewModelScope.launch {
@@ -203,7 +260,8 @@ class AterrizarViewModel(
                         plan = plan.name,
                         total = total,
                         fechaViaje = fechaViaje,
-                        notas = notas
+                        notas = notas,
+                        usuarioId = usuarioId
                     )
                 )
                 creadaEnLaNube = remota
@@ -217,23 +275,28 @@ class AterrizarViewModel(
                     total = total,
                     fechaViaje = fechaViaje,
                     notas = notas,
-                    remoteId = remota.id
+                    remoteId = remota.id,
+                    usuarioId = usuarioId
                 )
-                _reservasRemotas.update {
-                    it.copy(
-                        reservas = listOf(remota) + it.reservas.filterNot { actual -> actual.id == remota.id },
-                        guardando = false,
-                        error = null,
-                        mensajeExito = "Reserva guardada en el dispositivo y en la nube"
-                    )
+                if (sessionRepository.sesion.value?.id == usuarioId) {
+                    _reservasRemotas.update {
+                        it.copy(
+                            reservas = listOf(remota) + it.reservas.filterNot { actual -> actual.id == remota.id },
+                            guardando = false,
+                            error = null,
+                            mensajeExito = "Reserva guardada en el dispositivo y en la nube"
+                        )
+                    }
                 }
                 onResult(null)
             } catch (error: Exception) {
                 creadaEnLaNube?.let { remota ->
                     runCatching { reservasRemotasRepository.eliminarReserva(remota.id) }
                 }
-                _reservasRemotas.update {
-                    it.copy(guardando = false, error = mensajeError(error))
+                if (sessionRepository.sesion.value?.id == usuarioId) {
+                    _reservasRemotas.update {
+                        it.copy(guardando = false, error = mensajeError(error))
+                    }
                 }
                 onResult(mensajeError(error))
             }
@@ -253,34 +316,40 @@ class AterrizarViewModel(
         notas: String
     ) {
         viewModelScope.launch {
-            val existente = repository.reservas.first().firstOrNull { it.id == reservaId }
+            val usuarioId = sessionRepository.sesion.value?.id ?: return@launch
+            val existente = repository.reservasDeUsuario(usuarioId).firstOrNull { it.id == reservaId }
             try {
                 existente?.remoteId?.let { remoteId ->
                     reservasRemotasRepository.actualizarReserva(
                         ReservaRemota(remoteId, destinoId, nombre, correo, adultos, ninos,
-                            plan.name, total, fechaViaje, notas)
+                            plan.name, total, fechaViaje, notas, usuarioId)
                     )
                 }
                 repository.actualizarReserva(
                     reservaId, destinoId, nombre, correo, adultos, ninos, plan, total, fechaViaje,
-                    notas, existente?.remoteId
+                    notas, existente?.remoteId, usuarioId
                 )
-                cargarReservasRemotas()
+                if (sessionRepository.sesion.value?.id == usuarioId) cargarReservasRemotas()
             } catch (error: Exception) {
-                _reservasRemotas.update { it.copy(error = mensajeError(error)) }
+                if (sessionRepository.sesion.value?.id == usuarioId) {
+                    _reservasRemotas.update { it.copy(error = mensajeError(error)) }
+                }
             }
         }
     }
 
     fun cancelarReserva(reservaId: Int) {
         viewModelScope.launch {
-            val existente = repository.reservas.first().firstOrNull { it.id == reservaId }
+            val usuarioId = sessionRepository.sesion.value?.id ?: return@launch
+            val existente = repository.reservasDeUsuario(usuarioId).firstOrNull { it.id == reservaId }
             try {
                 existente?.remoteId?.let { reservasRemotasRepository.eliminarReserva(it) }
-                repository.cancelarReserva(reservaId)
-                cargarReservasRemotas()
+                repository.cancelarReserva(reservaId, usuarioId)
+                if (sessionRepository.sesion.value?.id == usuarioId) cargarReservasRemotas()
             } catch (error: Exception) {
-                _reservasRemotas.update { it.copy(error = mensajeError(error)) }
+                if (sessionRepository.sesion.value?.id == usuarioId) {
+                    _reservasRemotas.update { it.copy(error = mensajeError(error)) }
+                }
             }
         }
     }
@@ -311,12 +380,18 @@ class AterrizarViewModel(
 class AterrizarViewModelFactory(
     private val repository: AterrizarRepository,
     private val reservasRemotasRepository: ReservasRemotasRepository,
-    private val climaRepository: ClimaRepository
+    private val climaRepository: ClimaRepository,
+    private val sessionRepository: SessionRepository
 ) : ViewModelProvider.Factory {
 
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         require(modelClass.isAssignableFrom(AterrizarViewModel::class.java))
-        return AterrizarViewModel(repository, reservasRemotasRepository, climaRepository) as T
+        return AterrizarViewModel(
+            repository,
+            reservasRemotasRepository,
+            climaRepository,
+            sessionRepository
+        ) as T
     }
 }

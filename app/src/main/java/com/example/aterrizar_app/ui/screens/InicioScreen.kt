@@ -33,7 +33,8 @@ import com.example.aterrizar_app.util.sinTildes
 fun InicioScreen(
     favoritos: Set<Int>,
     onAlternarFavorito: (Int) -> Unit,
-    onReservar: (Int) -> Unit
+    onReservar: (Int) -> Unit,
+    onCerrarSesion: () -> Unit = {}
 ) {
     var texto by remember { mutableStateOf("") }
     var categoriaSeleccionada by remember { mutableStateOf<Categoria?>(null) }
@@ -51,7 +52,7 @@ fun InicioScreen(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        item { Header() }
+        item { Header(onCerrarSesion = onCerrarSesion) }
         item { Buscador(texto = texto, onTextoChange = { texto = it }) }
         item {
             CategoriasRow(

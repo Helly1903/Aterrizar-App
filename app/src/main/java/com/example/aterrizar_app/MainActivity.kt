@@ -14,6 +14,7 @@ import com.example.aterrizar_app.data.remote.RetrofitClient
 import com.example.aterrizar_app.data.remote.repository.ReservasRemotasRepository
 import com.example.aterrizar_app.data.remote.weather.ClimaRepository
 import com.example.aterrizar_app.data.repository.AterrizarRepository
+import com.example.aterrizar_app.data.session.SessionRepository
 import com.example.aterrizar_app.ui.AterrizarApp
 import com.example.aterrizar_app.ui.theme.AterrizarAppTheme
 import com.example.aterrizar_app.ui.viewmodel.AterrizarViewModel
@@ -24,11 +25,18 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        val dao = AterrizarDatabase.getDatabase(applicationContext).aterrizarDao()
+        val database = AterrizarDatabase.getDatabase(applicationContext)
+        val dao = database.aterrizarDao()
         val repository = AterrizarRepository(dao)
         val reservasRemotasRepository = ReservasRemotasRepository(RetrofitClient.reservasApi)
         val climaRepository = ClimaRepository(RetrofitClient.climaApi)
-        val factory = AterrizarViewModelFactory(repository, reservasRemotasRepository, climaRepository)
+        val sessionRepository = SessionRepository(applicationContext, database.usuarioDao())
+        val factory = AterrizarViewModelFactory(
+            repository,
+            reservasRemotasRepository,
+            climaRepository,
+            sessionRepository
+        )
 
         setContent {
             val viewModel: AterrizarViewModel = viewModel(factory = factory)

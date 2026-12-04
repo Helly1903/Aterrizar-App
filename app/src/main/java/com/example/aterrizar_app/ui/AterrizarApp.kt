@@ -3,6 +3,12 @@ package com.example.aterrizar_app.ui
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,11 +19,47 @@ import androidx.navigation.compose.rememberNavController
 import com.example.aterrizar_app.ui.navigation.AterrizarNavHost
 import com.example.aterrizar_app.ui.navigation.BarraInferior
 import com.example.aterrizar_app.ui.navigation.Rutas
+import com.example.aterrizar_app.ui.screens.LoginScreen
+import com.example.aterrizar_app.ui.theme.Turquesa
 import com.example.aterrizar_app.ui.viewmodel.AterrizarViewModel
 
 @Composable
 fun AterrizarApp(
     viewModel: AterrizarViewModel
+) {
+    val authState by viewModel.authState.collectAsState()
+    val usuario = authState.usuario
+    LaunchedEffect(viewModel) { viewModel.restaurarSesion() }
+
+    when {
+        authState.inicializando -> Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            CircularProgressIndicator(color = Turquesa)
+        }
+        usuario == null -> LoginScreen(
+            state = authState,
+            onIniciarSesion = { correo, contrasena ->
+                viewModel.iniciarSesion(correo, contrasena)
+            },
+            onRegistrar = { correo, contrasena ->
+                viewModel.registrarUsuario(correo, contrasena)
+            }
+        )
+        else -> key(usuario.id) {
+            AterrizarContenido(
+                viewModel = viewModel,
+                onCerrarSesion = { viewModel.cerrarSesion() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AterrizarContenido(
+    viewModel: AterrizarViewModel,
+    onCerrarSesion: () -> Unit
 ) {
     val navController = rememberNavController()
     val entradaActual by navController.currentBackStackEntryAsState()
@@ -101,6 +143,7 @@ fun AterrizarApp(
             onReintentarReservasRemotas = { viewModel.cargarReservasRemotas() },
             clima = clima,
             onCargarClima = { id -> viewModel.cargarClima(id) },
+            onCerrarSesion = onCerrarSesion,
             modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding())
         )
     }

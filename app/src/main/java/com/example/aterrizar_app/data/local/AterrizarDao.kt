@@ -12,11 +12,11 @@ import kotlinx.coroutines.flow.Flow
 interface AterrizarDao {
 
     // --- Favoritos ---
-    @Query("SELECT * FROM favoritos")
-    fun observeFavoritos(): Flow<List<FavoritoEntity>>
+    @Query("SELECT * FROM favoritos WHERE usuarioId = :usuarioId")
+    fun observeFavoritos(usuarioId: String): Flow<List<FavoritoEntity>>
 
-    @Query("SELECT * FROM favoritos WHERE destinoId = :destinoId LIMIT 1")
-    suspend fun findFavoritoById(destinoId: Int): FavoritoEntity?
+    @Query("SELECT * FROM favoritos WHERE usuarioId = :usuarioId AND destinoId = :destinoId LIMIT 1")
+    suspend fun findFavoritoById(usuarioId: String, destinoId: Int): FavoritoEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFavorito(favorito: FavoritoEntity)
@@ -25,11 +25,11 @@ interface AterrizarDao {
     suspend fun deleteFavorito(favorito: FavoritoEntity)
 
     // --- Reservas (CRUD completo) ---
-    @Query("SELECT * FROM reservas ORDER BY id DESC")
-    fun observeReservas(): Flow<List<ReservaEntity>>
+    @Query("SELECT * FROM reservas WHERE usuarioId = :usuarioId ORDER BY id DESC")
+    fun observeReservas(usuarioId: String): Flow<List<ReservaEntity>>
 
-    @Query("SELECT * FROM reservas WHERE id = :id LIMIT 1")
-    suspend fun findReservaById(id: Int): ReservaEntity?
+    @Query("SELECT * FROM reservas WHERE id = :id AND usuarioId = :usuarioId LIMIT 1")
+    suspend fun findReservaById(id: Int, usuarioId: String): ReservaEntity?
 
     @Query("SELECT * FROM reservas WHERE remoteId = :remoteId LIMIT 1")
     suspend fun findReservaByRemoteId(remoteId: String): ReservaEntity?

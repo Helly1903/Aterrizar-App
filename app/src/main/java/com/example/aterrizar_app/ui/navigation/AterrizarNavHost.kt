@@ -44,6 +44,7 @@ fun AterrizarNavHost(
     onReintentarReservasRemotas: () -> Unit,
     clima: ClimaUiState,
     onCargarClima: (Int) -> Unit,
+    onCerrarSesion: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     NavHost(
@@ -55,7 +56,8 @@ fun AterrizarNavHost(
             InicioScreen(
                 favoritos = favoritos,
                 onAlternarFavorito = onAlternarFavorito,
-                onReservar = { id -> navController.navigate(Rutas.reservarConId(id)) }
+                onReservar = { id -> navController.navigate(Rutas.reservarConId(id)) },
+                onCerrarSesion = onCerrarSesion
             )
         }
         composable(Rutas.FAVORITOS) {

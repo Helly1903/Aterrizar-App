@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +42,7 @@ import com.example.aterrizar_app.ui.theme.Turquesa
 val FuenteLogo = FontFamily(Font(R.font.fredoka_bold, FontWeight.Bold))
 
 @Composable
-fun Header() {
+fun Header(onCerrarSesion: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -54,6 +56,22 @@ fun Header() {
                 .offset(x = 50.dp, y = (-40).dp)
                 .background(Color.White.copy(alpha = 0.10f), CircleShape)
         )
+
+        Button(
+            onClick = onCerrarSesion,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color.White,
+                contentColor = AzulOceano
+            ),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 10.dp, end = 20.dp)
+        ) {
+            Text("Cerrar sesión", fontWeight = FontWeight.SemiBold)
+        }
         Box(
             modifier = Modifier
                 .size(100.dp)
@@ -65,7 +83,7 @@ fun Header() {
         Column(
             modifier = Modifier
                 .statusBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 32.dp)
+                .padding(start = 24.dp, end = 24.dp, top = 68.dp, bottom = 32.dp)
         ) {
             Text(
                 text = "Aterrizar CO",
