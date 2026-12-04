@@ -276,8 +276,8 @@ Los espacios siguientes muestran capturas nuevas tomadas con la versión actual 
 | 8 | Progreso del checklist al sacudir el teléfono | `capturas/08-progreso-sensor.png` |
 | 9 | Edición de reserva | `capturas/09-editar-reserva.png` |
 | 10 | Detalle y clima del destino | `capturas/10-detalle-clima.png` |
-| 11 | Checklist del viaje | `capturas/11-checklist.png` |
-| 12 | Foto del equipaje guardada en el viaje | `capturas/12-foto-equipaje.png` |
+| 11 | Foto equipaje y tareas del checklist por cumplir | `capturas/11-checklist.png` |
+
 
 
 
