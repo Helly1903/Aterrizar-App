@@ -73,9 +73,16 @@ La app envía las coordenadas asociadas al destino y solicita condiciones actual
 
 ## Usuarios de prueba
 
-No hay cuentas precargadas ni credenciales compartidas por defecto. Cada evaluador puede registrar sus propias cuentas desde la pantalla inicial de acceso; las cuentas se almacenan en Room en ese dispositivo y la sesión activa se recuerda con preferencias locales. El registro valida el correo, exige una contraseña de al menos seis caracteres y rechaza un correo que ya exista. Las contraseñas se guardan como hash con sal, no como texto legible.
+Las cuentas de prueba para recorrer la aplicación son:
 
-Para comprobar la separación de datos, crea dos cuentas distintas (por ejemplo, **Usuario 1** y **Usuario 2**) con correos y contraseñas de prueba que elijas:
+| Usuario | Correo | Contraseña |
+|---|---|---|
+| Usuario 1 | `santi@gamil.com` | `123456` |
+| Usuario 2 | `helly@gmail.com` | `123456` |
+
+Si es el primer ingreso en el dispositivo, registra ambas cuentas desde la pantalla de acceso. Si ya están registradas, inicia sesión con ellas. Las cuentas se almacenan en Room en ese dispositivo y la sesión activa se recuerda con preferencias locales. El registro valida el correo y rechaza una dirección que ya exista. Las contraseñas se guardan como hash con sal, no como texto legible.
+
+Para comprobar la separación de datos:
 
 1. Registra la primera cuenta, guarda un favorito y crea una reserva.
 2. Cierra sesión desde la esquina superior derecha de Inicio.
@@ -98,7 +105,7 @@ La foto del equipaje se guarda en el directorio privado de archivos de la aplica
 - Al cerrar sesión se limpian los datos visibles. Al cambiar de cuenta, Room y la sincronización remota consultan los datos asociados al usuario activo.
 - La cámara maneja permiso denegado, cámara no disponible y errores al guardar; el acelerómetro se verifica antes de activar el gesto.
 - El listener del acelerómetro se registra y libera con el ciclo de vida de Mis viajes. CameraX se vincula al ciclo de vida del detalle y se libera al cerrar la captura.
-- La aplicación requiere internet para las reservas nuevas y para el clima. Room conserva los datos que ya se guardaron localmente; la guía no requiere que la aplicación funcione completamente sin conexión.
+- La aplicación requiere internet para las reservas nuevas y para el clima. Room conserva los datos que ya se guardaron localmente.
 
 ## Sensor
 
@@ -153,7 +160,7 @@ Se admite una foto por reserva. Se conserva en el almacenamiento privado de la a
 
 ```text
 Aterrizar-App/
-├── capturas/                                  Capturas existentes para documentación
+├── capturas/                                  Capturas actualizadas para documentación
 ├── app/
 │   ├── build.gradle.kts                       Configuración y dependencias del módulo Android
 │   └── src/main/
@@ -253,48 +260,30 @@ Aterrizar-App/
 
 El repositorio local está físicamente en `data/local/repository/AterrizarRepository.kt` y declara el paquete Kotlin `com.example.aterrizar_app.data.repository`. Los archivos de la carpeta `Util/` declaran el paquete `com.example.aterrizar_app.util`.
 
-## Capturas actuales
+## Recorrido visual de la aplicación
 
-Estas capturas ya están en la carpeta `capturas/` y se muestran en el README:
+Los espacios siguientes quedan preparados para cargar capturas nuevas tomadas con la versión actual de la app. Guarda cada imagen PNG en `capturas/` usando el nombre indicado; después reemplaza el texto del espacio por la imagen correspondiente.
 
-| Inicio | Búsqueda y filtro | Favoritos |
-|:---:|:---:|:---:|
-| <img src="capturas/01-inicio.png" width="210" alt="Inicio"> | <img src="capturas/02-busqueda-filtro.png" width="210" alt="Búsqueda y filtro"> | <img src="capturas/03-favoritos.png" width="210" alt="Favoritos"> |
+| Orden | Pantalla o función | Espacio para la captura actualizada |
+|---:|---|---|
+| 1 | Inicio de sesión o registro | `capturas/01-acceso.png` |
+| 2 | Inicio y catálogo de destinos | `capturas/02-inicio.png` |
+| 3 | Búsqueda y filtros | `capturas/03-busqueda-filtros.png` |
+| 4 | Destinos favoritos | `capturas/04-favoritos.png` |
+| 5 | Formulario de reserva y selección de fecha | `capturas/05-formulario-reserva.png` |
+| 6 | Cotización y confirmación | `capturas/06-cotizacion.png` |
+| 7 | Mis viajes | `capturas/07-mis-viajes.png` |
+| 8 | Progreso del checklist al sacudir el teléfono | `capturas/08-progreso-sensor.png` |
+| 9 | Edición de reserva | `capturas/09-editar-reserva.png` |
+| 10 | Detalle y clima del destino | `capturas/10-detalle-clima.png` |
+| 11 | Checklist del viaje | `capturas/11-checklist.png` |
+| 12 | Foto del equipaje guardada en el viaje | `capturas/12-foto-equipaje.png` |
 
-| Formulario de reserva | Resumen de cotización | Mis viajes |
-|:---:|:---:|:---:|
-| <img src="capturas/04-reservar-formulario.png" width="210" alt="Formulario de reserva"> | <img src="capturas/05-reservar-resumen.png" width="210" alt="Resumen de reserva"> | <img src="capturas/06-mis-viajes.png" width="210" alt="Mis viajes"> |
-
-| Filtros de viajes | Editar reserva | Detalle y checklist |
-|:---:|:---:|:---:|
-| <img src="capturas/07-mis-viajes-filtro.png" width="210" alt="Filtros en Mis viajes"> | <img src="capturas/08-editar-reserva.png" width="210" alt="Editar reserva"> | <img src="capturas/09-detalle-checklist.png" width="210" alt="Detalle del viaje y checklist"> |
-
-## Capturas adicionales recomendadas
-
-El repositorio ya incluye capturas del catálogo, búsqueda, favoritos, formularios, Mis viajes, edición y checklist en `capturas/`. Para documentar las funciones añadidas, recomiendo tomar también estas imágenes desde el teléfono:
-
-- `10-inicio-sesion.png`: pantalla de acceso o registro.
-- `11-clima-destino.png`: detalle mostrando el clima cargado.
-- `12-sacudida-checklist.png`: Mis viajes después de sacudir, con barras/mensajes en las tarjetas.
-- `13-foto-equipaje.png`: detalle con la foto guardada.
-- `14-dos-usuarios.png`: opcional; dos capturas separadas mostrando que cada usuario ve sus propios viajes. Oculta correos y datos personales antes de compartir.
-
-Para agregarlas, guarda cada captura PNG dentro de la carpeta `capturas/` con esos nombres. Luego puedes incrustarla en Markdown con:
+Para convertir un espacio en imagen, reemplaza por ejemplo la ruta `capturas/01-acceso.png` con:
 
 ```markdown
-![Detalle del viaje con clima](capturas/11-clima-destino.png)
+![Pantalla de acceso](capturas/01-acceso.png)
 ```
-
-Para mostrar varias imágenes en una tabla, usa una celda por captura y ajusta `width`, como en la sección de capturas que ya existe arriba. Las imágenes nuevas no se incluyen hasta que se tomen y se copien al repositorio.
-
-## Guion breve para el pitch (5 minutos)
-
-1. **0:00–0:40 — Problema y propuesta:** Aterrizar reúne descubrimiento de destinos, cotización y organización del viaje.
-2. **0:40–1:40 — Explorar y reservar:** mostrar búsqueda/filtros y crear una reserva con fecha, viajeros y plan.
-3. **1:40–2:40 — Datos y usuarios:** explicar Room, sincronización CRUD con MockAPI y separación por cuenta.
-4. **2:40–3:40 — Preparar el viaje:** mostrar detalle, clima de Open-Meteo y checklist; sacudir para consultar su avance.
-5. **3:40–4:30 — Cámara y persistencia:** capturar el equipaje y volver a abrir la reserva para mostrar la fotografía guardada.
-6. **4:30–5:00 — Cierre:** resumir las tecnologías y mostrar el manejo de estados de carga, errores, reintentos y permisos.
 
 ## Autor
 
